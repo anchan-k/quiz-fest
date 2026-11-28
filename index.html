@@ -190,6 +190,44 @@ body.pfit #pBody .pad .ch .n{width:34px;height:34px;font-size:19px}
 body.pfit #pBody .pad .ch .chimg{flex:1 1 0;min-height:0;height:auto;max-height:60%;width:auto;max-width:100%}
 body.pfit #pBody .pad .ch span:last-child{line-height:1.2}
 body.pfit #pBody .row{margin-top:6px!important}
+body.hfit .wrap{padding:8px max(2vw,10px) 0;height:100vh;height:100svh;box-sizing:border-box;display:flex;flex-direction:column;max-width:1600px}
+body.hfit .wrap>p.note{display:none}
+body.hfit #host{flex:1;min-height:0;display:flex;flex-direction:column}
+body.hfit #host>.tel{flex:none;padding:4px 12px}
+body.hfit #host>.tel .btn{padding:6px 12px;min-height:0}
+body.hfit #hPlay{flex:1;min-height:0;display:grid;gap:8px;margin-top:8px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;grid-template-areas:"st" "q" "t" "ch" "ol"}
+body.hfit #hPlay.rev{grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-areas:"st st" "q rv" "t rv" "ch rv" "ol rv"}
+body.hfit #hPlay.rev .seats{max-width:min(760px,38vh)}
+body.hfit #hPlay.rev>.qcard.qwimg .qimg{max-height:16vh;max-width:18vw}
+.ov{z-index:8}
+body.hfit #hPlay>.stage{grid-area:st;margin:0;padding:6px}
+body.hfit #hPlay .seats{max-width:min(760px,46vh)}
+body.hfit #hPlay>.qcard{grid-area:q;padding:10px 16px}
+body.hfit #hPlay>.qcard .qtext{font-size:clamp(18px,2.6vw,34px)}
+body.hfit #hPlay>.qcard.qwimg{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr;column-gap:16px;align-items:start}
+body.hfit #hPlay>.qcard.qwimg .qno{grid-column:1}
+body.hfit #hPlay>.qcard.qwimg .qtext{grid-column:1}
+body.hfit #hPlay>.qcard.qwimg .qimg{grid-column:2;grid-row:1/3;margin:0;max-height:24vh;max-width:32vw}
+body.hfit #hPlay>.trow{grid-area:t;margin:0}
+body.hfit #hPlay>.choices{grid-area:ch;min-height:0;grid-auto-rows:minmax(0,1fr);gap:8px}
+body.hfit #hPlay>.choices .ch,body.hfit #hPlay>.choices.wimg .ch{min-height:0;padding:6px 12px;overflow:visible}
+body.hfit #hPlay>.choices .chimg{height:100%;max-height:120px;width:auto;aspect-ratio:1;max-width:30%}
+body.hfit #hPlay>.olane{grid-area:ol;margin:0}
+body.hfit #hPlay>.olane .oslot{min-height:64px}
+body.hfit #hPlay>.olane .oslot img{max-height:56px}
+body.hfit #hPlay>#hReveal{grid-area:rv;margin:0;min-height:0;overflow:auto;padding:10px 14px}
+body.hfit #hReveal .mid{margin:2px 0}
+body.hfit #hReveal .big{font-size:clamp(28px,min(3.6vw,6vh),56px)}
+body.hfit #hReveal .qimg{max-height:15vh;margin:4px auto}
+body.hfit #hReveal .list{gap:3px;margin-top:4px}
+body.hfit #hReveal .list li{padding:2px 8px;font-size:14px;line-height:1.35}
+body.hfit #hReveal p[style*="margin:12px"]{margin:4px 0 0!important}
+body.hfit #host>.ctrl{flex:none;position:static;padding:8px 0}
+body.pfit #pBody>.box{margin-top:6px;padding:8px 12px}
+body.pfit #pBody>.box .verdict{font-size:clamp(26px,7vw,36px);margin:0}
+body.pfit #pBody>.box .mid{margin:2px 0;font-size:15px}
+body.pfit #pBody>.box .qimg{max-height:16vh;max-height:16svh;margin:4px auto}
+body.pfit #pBody .ch.right::after,body.pfit #pBody .ch .ob{top:4px;right:4px}
 </style>
 </head>
 <body>
@@ -259,13 +297,13 @@ body.pfit #pBody .row{margin-top:6px!important}
       <button class="btn wide" id="pGo">参加する</button><p class="msg" id="pMsg"></p></div>
   </div>
   <div id="pGame" class="hide">
-    <div class="tel"><span id="pMe"></span><span>得点 <b id="pScore">0</b></span><span><b id="pRank">-</b>位</span></div>
+    <div class="tel"><span id="pMe"></span><span>得点 <b id="pScore">0</b></span><span><b id="pRank">？？</b>位</span></div>
     <p class="msg" id="pConn" style="text-align:center"></p>
     <div id="pBody"></div>
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.10</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.11</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -355,7 +393,9 @@ const IDB={db:null,mem:new Map(),
 
 const seatsHTML=()=>Array.from({length:200},(_,i)=>`<div class="seat" data-i="${i}"></div>`).join("");
 const lbRows=arr=>arr.map(r=>`<li><span class="r">${r.r}</span><span>${esc(r.name)}</span><span class="t">${r.s}点・${r.time.toFixed(1)}秒</span></li>`).join("");
-$("lbClose").onclick=()=>$("modal").classList.add("hide");
+$("lbClose").onclick=()=>{$("modal").classList.add("hide");if(G&&G.lbRun){G.lbRun=0;G.skip=true;ovHide()}};
+{const sync=()=>{const on=!$("host").classList.contains("hide")&&!$("hPlay").classList.contains("hide");document.body.classList.toggle("hfit",on);$("hPlay").classList.toggle("rev",!$("hReveal").classList.contains("hide"))};
+ const mo=new MutationObserver(sync);["host","hPlay","hReveal"].forEach(id=>mo.observe($(id),{attributes:true,attributeFilter:["class"]}))}
 $("modal").onclick=e=>{if(e.target.id==="modal")$("modal").classList.add("hide")};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")$("modal").classList.add("hide")});
 const joinCode=()=>{const m=/^#join-([a-z0-9]{3,6})(?:-(\d))?$/.exec(location.hash);return m?{c:m[1],b:Math.min(BROKERS.length-1,+(m[2]||0))}:null};
@@ -612,7 +652,7 @@ function startQ(){
   $("hQno").textContent=`第${G.qi+1}問 / 全${G.set.qs.length}問`;
   $("hQlabel").textContent=(last?(G.cur.pts===2?"最終問題（正解で2ポイント）":"最終問題"):`第${G.qi+1}問`)+(ord?"　並べ替え問題":"");
   G.rev=0;const OL=$("hOrder");OL.classList.toggle("hide",!ord);OL.innerHTML=ord?[0,1,2,3].map(k=>`<div class="oslot"><b>${k+1}番目</b><span>？</span></div>`).join(""):"";
-  $("hQtext").textContent="";const im=$("hQimg");im.classList.toggle("hide",!G.cur.qi);if(G.cur.qi)im.src=G.cur.qi;
+  $("hQtext").textContent="";const im=$("hQimg");im.classList.toggle("hide",!G.cur.qi);im.parentElement.classList.toggle("qwimg",!!G.cur.qi);if(G.cur.qi)im.src=G.cur.qi;
   $("hReveal").classList.add("hide");$("hStage").textContent="問題";$("hAnswered").textContent="";$("hTbar").style.transform="scaleX(1)";$("hTrow").classList.add("hidev");$("hSec").textContent="";
   paintSeats();
   $("hChoices").classList.add("hidev");$("hChoices").classList.toggle("wimg",G.cur.ci.some(Boolean));$("hChoices").innerHTML=G.cur.c.map((o,i)=>`<div class="ch" style="--k:${COLORS[i]}"><span class="n">${i+1}</span>${G.cur.ci[i]?`<img class="chimg" src="${G.cur.ci[i]}" alt="">`:""}<span>${esc(o)}</span><span class="cnt"></span><i class="bar"></i></div>`).join("");
@@ -694,7 +734,27 @@ function revealQ(fast0){
     push({counts:G.counts,ans:q.a,nc:cor.length,fast});
   },fast0?0:1600);
 }
-function openLb(){const rk=ranked().slice(0,15).map((p,i)=>({r:i+1,name:p.name+(p.human?"":"（CPU）"),s:p.score,time:p.time}));$("lbList").innerHTML=lbRows(rk);$("modal").classList.remove("hide")}
+function openLb(){
+  if(G.lbRun)return;
+  if(!["reveal","closed"].includes(G.ph)){const rk=ranked().slice(0,10).map((p,i)=>({r:i+1,name:p.name+(p.human?"":"（CPU）"),s:p.score,time:p.time}));$("lbList").innerHTML=lbRows(rk);$("modal").classList.remove("hide");return}
+  midLb()}
+async function midLb(){
+  const run=G.lbRun=Date.now();G.skip=false;A.stop();
+  const top=ranked().slice(0,10);const nm=p=>p.name+(p.human?"":"（CPU）");const MED=["#f6c744","#d9dde3","#d08a4c"];
+  $("lbList").innerHTML=top.map((p,i)=>`<li data-r="${i}" style="opacity:.35"><span class="r">${i+1}</span><span class="nm">？？？</span><span class="t"></span></li>`).join("");
+  $("modal").classList.remove("hide");
+  const alive=()=>G&&G.lbRun===run;
+  const fill=i=>{const li=$("lbList").querySelector(`li[data-r="${i}"]`);if(!li)return;const p=top[i];li.style.opacity="1";li.style.animation="pop .4s";li.querySelector(".nm").textContent=nm(p);li.querySelector(".t").textContent=`${p.score}点・${p.time.toFixed(1)}秒`;li.scrollIntoView({block:"nearest"})};
+  A.sfx("roll");await sleep(850);if(!alive())return;
+  for(let i=top.length-1;i>=3;i--){fill(i);A.sfx("count");await sleep(650);if(!alive())return}
+  for(let i=Math.min(2,top.length-1);i>=0;i--){const p=top[i];
+    ovShow(`<div class="ovin"><p class="t2">現在の${i+1}位は…</p><div class="t1 cd pulse" style="color:${MED[i]}">${i+1}</div></div>`);
+    A.sfx("roll");await sleep(i===0?1500:1000);if(!alive()){ovHide();return}
+    ovShow(`<div class="ovin"><p class="t2" style="color:${MED[i]}">現在${i+1}位</p><div class="t1" style="color:${MED[i]}">${esc(nm(p))}</div><p class="t2">${p.score}点・正解タイム合計 ${p.time.toFixed(1)}秒</p></div>`);
+    if(i===0){confetti(60);A.sfx("fan")}else A.sfx("ok");
+    fill(i);await sleep(i===0?2750:1750);if(!alive()){ovHide();return}}
+  ovHide();if(alive()){G.lbRun=0;G.skip=false}
+}
 $("urlSet").onclick=()=>{const v=$("urlIn").value.trim().split("#")[0];if(!usable(v)||/\s/.test(v)){$("urlIn").focus();return}LS.set("joinBase",v);G&&showCode()};
 $("hRankBtn").onclick=()=>G&&G.players&&G.players.size&&openLb();
 $("bgmBtn").onclick=()=>{A.init();$("bgmBtn").textContent=A.toggle()?"BGM オン":"BGM オフ"};
@@ -777,8 +837,8 @@ function pOnData(d){
 function pRender(){
   const d=P.st,B=$("pBody");
   const M=P.me&&d&&P.me.gid===d.gid?P.me:null;
-  if(M){$("pScore").textContent=M.s;if(M.hr)$("pRank").textContent="？";else if(M.r)$("pRank").textContent=M.r}
-  document.body.classList.toggle("pfit",!!d&&["read","open","closing","closed","drum","orev"].includes(d.ph));
+  if(M){$("pScore").textContent=M.s;$("pRank").textContent=d&&d.ph==="final"&&M.r&&!M.hr?M.r:"？？"}else $("pRank").textContent="？？";
+  document.body.classList.toggle("pfit",!!d&&["read","open","closing","closed","drum","orev","reveal"].includes(d.ph));
   if(!d){B.innerHTML=`<div class="box"><p class="mid pulse">出題者の画面とつながるのを待っています…</p></div>`;return}
   const q=d.q,img=q&&q.img?P.imgs.get(q.img)||"":"";
   const head=q?`<div class="qcard" style="margin-top:12px"><div class="qno">${q.pts===2?"最終問題（2ポイント）":`第${esc(d.qn)}問 / 全${esc(d.total)}問`}${isOrd(q)?"　並べ替え":""}</div><div class="qtext" style="font-size:20px">${esc(q.text)}</div>${img?`<img class="qimg" src="${img}" alt="問題画像">`:""}</div>`:"";
