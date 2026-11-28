@@ -354,10 +354,15 @@ async function photoFind(word,skip){
   const u="https://ja.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=8&gsrnamespace=0&prop=pageimages&piprop=thumbnail&pithumbsize=480&gsrsearch="+encodeURIComponent(word);
   const j=await (await fetch(u)).json();const ps=Object.values((j.query&&j.query.pages)||{}).sort((a,b)=>a.index-b.index).filter(p=>p.thumbnail&&!/\.svg/i.test(p.thumbnail.source));
   if(!ps.length)throw new Error("none");const p=ps[skip%ps.length];return (await fetch(p.thumbnail.source)).blob()}
+async function toEn(word){if(/^[\x00-\x7f]+$/.test(word))return word;let mm="",dict=false,wk="";
+  try{const j=await (await fetch("https://api.mymemory.translated.net/get?langpair=ja|en&q="+encodeURIComponent(word))).json();mm=String(j.responseData&&j.responseData.translatedText||"");
+    const m=mm.match(/^\[.*?\]\s*\/(.*?)\//);if(m){dict=true;mm=m[1].replace(/\([^)]*\)\s*/g,"").trim()}}catch(e){}
+  if(dict||!mm){try{const j=await (await fetch("https://ja.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=langlinks&lllang=en&redirects=1&titles="+encodeURIComponent(word))).json();const pg=Object.values(j.query.pages)[0];wk=pg.langlinks?pg.langlinks[0]["*"]:""}catch(e){}}
+  const en=[wk,mm].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", ");return en||word}
 function aiFetch(word,seed,onWait){
-  const run=async()=>{for(let tr=0;tr<3;tr++){const w=AUTO.aiNext-Date.now();if(w>0){onWait(Math.ceil(w/1000));await sleepMs(w)}
+  let en=word;const run=async()=>{en=await toEn(word);for(let tr=0;tr<3;tr++){const w=AUTO.aiNext-Date.now();if(w>0){onWait(Math.ceil(w/1000));await sleepMs(w)}
     AUTO.aiNext=Date.now()+46000;
-    const u="https://image.pollinations.ai/prompt/"+encodeURIComponent(word+", cute colorful illustration, simple plain background, centered, no text, no letters")+"?width=480&height=480&nologo=true&seed="+seed;
+    const u="https://image.pollinations.ai/prompt/"+encodeURIComponent(en+", cute colorful illustration, simple plain background, centered, no text, no letters")+"?width=480&height=480&nologo=true&seed="+seed;
     const r=await fetch(u);if(r.ok){const b=await r.blob();if(/^image\//.test(b.type))return b}
     if(r.status!==402&&r.status!==429)throw new Error("ai "+r.status)}throw new Error("ai busy")};
   const p=AUTO.aiQ.then(run,run);AUTO.aiQ=p.catch(()=>{});return p}
@@ -367,9 +372,9 @@ async function autoGen(q,i){
   const key=q.id+":"+i;if(AUTO.busy.has(key))return;AUTO.busy.add(key);q._auto=q._auto||[0,0,0,0];const nth=q._auto[i]||0;renderEditor();
   const mode=AUTO.mode;$("edMsg").textContent=`選択肢${i+1}「${word}」の画像を${mode==="ai"?"AIで作っています…":"さがしています…"}`;
   try{let b;
-    if(mode==="ai")b=await aiFetch(word,Math.random()*1e6|0,s=>{$("edMsg").textContent=`AIイラストの順番待ち…あと約${s}秒（選択肢${i+1}「${word}」）`});
+    let crop=0;if(mode==="ai"){crop=.09;b=await aiFetch(word,Math.random()*1e6|0,s=>{$("edMsg").textContent=`AIイラストの順番待ち…あと約${s}秒（選択肢${i+1}「${word}」）`})}
     else b=await photoFind(word,nth);
-    const d=await toDataURL(b,600);q.ci=ciOf(q);q.ci[i]=d;q._auto[i]=nth+1;$("edMsg").textContent=`選択肢${i+1}の画像を用意しました。合わなければ「別の候補」か「📷 選ぶ」へ（保存を忘れずに）`}
+    const d=await toDataURL(b,600,crop);q.ci=ciOf(q);q.ci[i]=d;q._auto[i]=nth+1;$("edMsg").textContent=`選択肢${i+1}の画像を用意しました。合わなければ「別の候補」か「📷 選ぶ」へ（保存を忘れずに）`}
   catch(e){$("edMsg").textContent=mode==="ai"?`選択肢${i+1}のAIイラストを作れませんでした。混み合っているかもしれません。少し待つか「写真をさがす」を試してください`:`選択肢${i+1}「${word}」に合う写真が見つかりませんでした。言葉を変えるか「AIイラスト」か「📷 選ぶ」を試してください`}
   AUTO.busy.delete(key);if(editing&&editing.qs.includes(q))renderEditor()}
 
@@ -406,9 +411,9 @@ $("edList").addEventListener("click",e=>{const b=e.target.closest("button");if(!
   if(b.dataset.auto!==undefined)autoGen(qs[n],+b.dataset.auto);
   if(b.dataset.autoall){const q=qs[n];if(q.c.every(c=>!c.trim())){$("edMsg").textContent="先に選択肢の言葉を入れてください";return}[0,1,2,3].forEach(i=>{if(q.c[i].trim())autoGen(q,i)})}
   if(b.dataset.rmall){qs[n].ci=[null,null,null,null];renderEditor()}});
-async function toDataURL(f,max){
-  const bm=await createImageBitmap(f);const s=Math.min(1,(max||1200)/Math.max(bm.width,bm.height));
-  const c=document.createElement("canvas");c.width=Math.max(1,bm.width*s|0);c.height=Math.max(1,bm.height*s|0);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0,c.width,c.height);
+async function toDataURL(f,max,crop){
+  const bm=await createImageBitmap(f);const cx=(crop||0)*bm.width,cy=(crop||0)*bm.height,sw=bm.width-2*cx,sh=bm.height-2*cy;const s=Math.min(1,(max||1200)/Math.max(sw,sh));
+  const c=document.createElement("canvas");c.width=Math.max(1,sw*s|0);c.height=Math.max(1,sh*s|0);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(bm,cx,cy,sw,sh,0,0,c.width,c.height);
   return c.toDataURL("image/jpeg",.82)}
 $("edList").addEventListener("change",async e=>{const k=e.target.dataset.up;if(!k||!e.target.files[0])return;const n=+e.target.closest(".qed").dataset.n;
   $("edMsg").textContent="画像を読み込み中…";
