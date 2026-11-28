@@ -125,6 +125,13 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px soli
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes fall{to{top:110%;transform:rotate(720deg) translateX(40px)}}
 .ctrl{z-index:6}
+.pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:12px;max-width:640px;margin:10px auto 0;text-align:center}
+.podc{display:grid;gap:6px;justify-items:center}
+.podn{font-weight:800;font-size:clamp(15px,2.6vw,22px);overflow-wrap:anywhere}
+.pods{font-size:14px;opacity:.85}
+.podb{width:100%;border-radius:12px 12px 0 0;display:grid;place-items:start center;padding-top:10px;box-shadow:inset 0 -8px 0 #0003;animation:rise .8s ease-out both}
+.podb span{font-family:"Dela Gothic One";font-size:clamp(36px,7vw,56px);color:#3b0712}
+@keyframes rise{from{transform:scaleY(0);transform-origin:bottom}to{transform:scaleY(1);transform-origin:bottom}}
 @media(max-width:760px){.lobby{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.opts,.imgs{grid-template-columns:minmax(0,1fr)}.ch{min-height:56px;padding:8px}.ch .n{width:32px;height:32px;font-size:17px}.seats{gap:2px}.pad .ch{min-height:96px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -202,7 +209,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px soli
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px">番組の形式にヒントを得たオリジナルのゲームです。BGMもこのページで作ったオリジナル曲で、CPU出場者は架空の人物です。（ver.4）</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.5</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -566,16 +573,28 @@ async function finalG(){
   G.ph="finalrev";G.skip=false;A.stop();push({});
   setCtrl([["発表をスキップ",()=>{if(G)G.skip=true},true]]);
   const rk=ranked();const top=rk.slice(0,10);
+  const nm=p=>p.name+(p.human?"":"（CPU）");
   $("hPlay").classList.add("hide");const F=$("hFinal");
   F.innerHTML=`<div class="box"><h2 style="margin-top:0">最終結果発表</h2><ol class="list" id="finList">${top.map((p,i)=>`<li data-r="${i}" style="opacity:.35"><span class="r">${i+1}</span><span class="nm">？？？</span><span class="t"></span></li>`).join("")}</ol></div><div id="finWin"></div>`;
   F.classList.remove("hide");
-  const fill=i=>{const li=F.querySelector(`li[data-r="${i}"]`);if(!li)return;const p=top[i];li.style.opacity="1";li.style.animation="pop .5s";li.querySelector(".nm").textContent=p.name+(p.human?"":"（CPU）");li.querySelector(".t").textContent=`${p.score}点・${p.time.toFixed(1)}秒`};
+  const fill=i=>{const li=F.querySelector(`li[data-r="${i}"]`);if(!li)return;const p=top[i];li.style.opacity="1";li.style.animation="pop .5s";li.querySelector(".nm").textContent=nm(p);li.querySelector(".t").textContent=`${p.score}点・${p.time.toFixed(1)}秒`};
   A.sfx("roll");await sleep(1700);if(!G)return;
-  for(let i=top.length-1;i>=1;i--){fill(i);A.sfx("count");await sleep(i<=3?2200:1300);if(!G)return}
-  if(top[0]){A.sfx("roll");await sleep(1800);if(!G)return;fill(0);const w=top[0];
-    $("finWin").innerHTML=`<div class="podium box"><p style="margin:0;font-weight:800">優勝</p><p class="big">${esc(w.name)}</p><p style="margin:0">${w.score}点・正解タイム合計 ${w.time.toFixed(1)}秒</p></div>`;
-    $("finWin").scrollIntoView({behavior:"smooth",block:"nearest"});A.sfx("fan")}
-  G.ph="final";G.skip=false;setTimeout(()=>G&&G.ph==="final"&&A.play("lobby"),3600);
+  for(let i=top.length-1;i>=3;i--){fill(i);A.sfx("count");await sleep(1300);if(!G)return}
+  const MED=["#f6c744","#d9dde3","#d08a4c"],LBL=["優勝","第2位","第3位"];
+  for(let i=Math.min(2,top.length-1);i>=0;i--){
+    const p=top[i];
+    ovShow(`<div class="beams"></div><div class="ovin"><p class="t2">${i===0?"栄えある優勝は…":`第${i+1}位は…`}</p><div class="t1 cd pulse" style="color:${MED[i]}">${i+1}</div></div>`);
+    A.sfx("roll");await sleep(i===0?3000:2000);if(!G){ovHide();return}
+    ovShow(`<div class="beams"></div><div class="ovin"><p class="t2" style="color:${MED[i]}">${LBL[i]}</p><div class="t1" style="color:${MED[i]}">${esc(nm(p))}</div><p class="t2">${p.score}点・正解タイム合計 ${p.time.toFixed(1)}秒</p></div>`);
+    if(i===0){confetti(120);A.sfx("fan")}else{confetti(40);A.sfx("ok")}
+    fill(i);await sleep(i===0?5500:3500);if(!G){ovHide();return}
+  }
+  ovHide();
+  const podCol=i=>{const p=top[i];if(!p)return `<div></div>`;const h=[200,150,110][i];
+    return `<div class="podc"><div class="podn">${esc(nm(p))}</div><div class="pods">${p.score}点</div><div class="podb" style="height:${h}px;background:${MED[i]}"><span>${i+1}</span></div></div>`};
+  $("finWin").innerHTML=`<div class="box"><h2 style="margin-top:0;text-align:center">ベスト3</h2><div class="pod">${podCol(1)}${podCol(0)}${podCol(2)}</div></div>`;
+  $("finWin").scrollIntoView({behavior:"smooth",block:"center"});
+  G.ph="final";G.skip=false;setTimeout(()=>G&&G.ph==="final"&&A.play("lobby"),1500);
   setCtrl([["同じメンバーでもう一度",()=>replay(),true],["終了",()=>quitG()]]);
   push({top:top.map(p=>[p.name,p.score])});
 }
