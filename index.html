@@ -151,6 +151,8 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px soli
 .chimg{flex:none;width:clamp(56px,10vw,120px);height:clamp(56px,10vw,120px);object-fit:cover;border-radius:10px;background:#fff}
 .choices.wimg .ch{min-height:clamp(80px,13vw,150px)}
 .pad .ch .chimg{width:min(100%,110px);height:80px;object-fit:contain;background:#fff}
+.imgslot .kw{margin:0;width:100%;font-size:14px;padding:8px 10px}
+.imgslot{align-content:start}
 </style>
 </head>
 <body>
@@ -225,7 +227,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px soli
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.7</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.8</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -343,15 +345,15 @@ $("sets").onclick=async e=>{
 };
 $("impFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   try{const d=JSON.parse(await f.text());if(!Array.isArray(d.qs))throw 0;
-    const qs=d.qs.filter(q=>q&&typeof q.q==="string"&&Array.isArray(q.c)&&q.c.length===4).map(q=>({id:uid(),q:String(q.q).slice(0,150),c:q.c.map(c=>String(c).slice(0,30)),a:[0,1,2,3].includes(q.a)?q.a:0,lim:Math.max(3,Math.min(60,+q.lim||10)),qi:isImg(q.qi)?q.qi:null,ai:isImg(q.ai)?q.ai:null,ci:ciOf(q)}));
+    const qs=d.qs.filter(q=>q&&typeof q.q==="string"&&Array.isArray(q.c)&&q.c.length===4).map(q=>({id:uid(),q:String(q.q).slice(0,150),c:q.c.map(c=>String(c).slice(0,30)),a:[0,1,2,3].includes(q.a)?q.a:0,lim:Math.max(3,Math.min(60,+q.lim||10)),qi:isImg(q.qi)?q.qi:null,ai:isImg(q.ai)?q.ai:null,ci:ciOf(q),qk:String(q.qk||"").slice(0,40),ak:String(q.ak||"").slice(0,40)}));
     if(!qs.length)throw 0;await IDB.put({id:uid(),title:String(d.title||"読み込んだセット").slice(0,40),qs,updatedAt:Date.now()});$("homeMsg").textContent="問題セットを読み込みました";loadSets()}
   catch(err){$("homeMsg").textContent="このファイルは読み込めませんでした"}};
 $("newSet").onclick=()=>openEditor({id:uid(),title:"",qs:[blankQ()]});
 
 /* ===== 選択肢画像の自動生成 ===== */
 const AUTO={mode:(()=>{try{return localStorage.getItem("qf_automode")||"photo"}catch(_){return "photo"}})(),busy:new Set(),aiNext:0,aiQ:Promise.resolve()};
-async function photoFind(word,skip){
-  const u="https://ja.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=8&gsrnamespace=0&prop=pageimages&piprop=thumbnail&pithumbsize=480&gsrsearch="+encodeURIComponent(word);
+async function photoFind(word,skip,size){
+  const u="https://ja.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=8&gsrnamespace=0&prop=pageimages&piprop=thumbnail&pithumbsize="+(size||480)+"&gsrsearch="+encodeURIComponent(word);
   const j=await (await fetch(u)).json();const ps=Object.values((j.query&&j.query.pages)||{}).sort((a,b)=>a.index-b.index).filter(p=>p.thumbnail&&!/\.svg/i.test(p.thumbnail.source));
   if(!ps.length)throw new Error("none");const p=ps[skip%ps.length];return (await fetch(p.thumbnail.source)).blob()}
 async function toEn(word){if(/^[\x00-\x7f]+$/.test(word))return word;let mm="",dict=false,wk="";
@@ -359,35 +361,39 @@ async function toEn(word){if(/^[\x00-\x7f]+$/.test(word))return word;let mm="",d
     const m=mm.match(/^\[.*?\]\s*\/(.*?)\//);if(m){dict=true;mm=m[1].replace(/\([^)]*\)\s*/g,"").trim()}}catch(e){}
   if(dict||!mm){try{const j=await (await fetch("https://ja.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=langlinks&lllang=en&redirects=1&titles="+encodeURIComponent(word))).json();const pg=Object.values(j.query.pages)[0];wk=pg.langlinks?pg.langlinks[0]["*"]:""}catch(e){}}
   const en=[wk,mm].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", ");return en||word}
-function aiFetch(word,seed,onWait){
+function aiFetch(word,seed,onWait,wh){wh=wh||[480,480];
   let en=word;const run=async()=>{en=await toEn(word);for(let tr=0;tr<5;tr++){const w=AUTO.aiNext-Date.now();if(w>0){onWait(Math.ceil(w/1000));await sleepMs(w)}
     AUTO.aiNext=Date.now()+46000;
-    const u="https://image.pollinations.ai/prompt/"+encodeURIComponent(en+", cute colorful illustration, simple plain background, centered, no text, no letters")+"?width=480&height=480&nologo=true&seed="+seed;
+    const u="https://image.pollinations.ai/prompt/"+encodeURIComponent(en+", cute colorful illustration, simple plain background, centered, no text, no letters")+"?width="+wh[0]+"&height="+wh[1]+"&nologo=true&seed="+seed;
     let r;try{r=await fetch(u)}catch(e){AUTO.aiNext=Date.now()+15000;continue}if(r.ok){const b=await r.blob();if(/^image\//.test(b.type))return b}
     if(r.status!==402&&r.status!==429&&r.status<500)throw new Error("ai "+r.status);if(r.status>=500)AUTO.aiNext=Date.now()+15000}throw new Error("ai busy")};
   const p=AUTO.aiQ.then(run,run);AUTO.aiQ=p.catch(()=>{});return p}
 const sleepMs=ms=>new Promise(r=>setTimeout(r,ms));
-async function autoGen(q,i){
-  const word=(q.c[i]||"").trim();if(!word){$("edMsg").textContent=`選択肢${i+1}の言葉を先に入れてください`;return}
-  const key=q.id+":"+i;if(AUTO.busy.has(key))return;AUTO.busy.add(key);q._auto=q._auto||[0,0,0,0];const nth=q._auto[i]||0;renderEditor();
-  const mode=AUTO.mode;$("edMsg").textContent=`選択肢${i+1}「${word}」の画像を${mode==="ai"?"AIで作っています…":"さがしています…"}`;
-  try{let b;
-    let crop=0;if(mode==="ai"){crop=.09;b=await aiFetch(word,Math.random()*1e6|0,s=>{$("edMsg").textContent=`AIイラストの順番待ち…あと約${s}秒（選択肢${i+1}「${word}」）`})}
-    else b=await photoFind(word,nth);
-    const d=await toDataURL(b,600,crop);q.ci=ciOf(q);q.ci[i]=d;q._auto[i]=nth+1;$("edMsg").textContent=`選択肢${i+1}の画像を用意しました。合わなければ「別の候補」か「📷 選ぶ」へ（保存を忘れずに）`}
-  catch(e){$("edMsg").textContent=mode==="ai"?`選択肢${i+1}のAIイラストを作れませんでした。混み合っているかもしれません。少し待つか「写真をさがす」を試してください`:`選択肢${i+1}「${word}」に合う写真が見つかりませんでした。言葉を変えるか「AIイラスト」か「📷 選ぶ」を試してください`}
+const autoN=(q,t)=>(q._auto&&q._auto[t])||0;
+async function autoGen(q,t){
+  const isC=typeof t==="number";const label=isC?`選択肢${t+1}`:t==="qi"?"問題画像":"正解画像";
+  const word=(isC?q.c[t]:t==="qi"?(q.qk||"").trim()||q.q:(q.ak||"").trim()||q.c[q.a]||"").trim();
+  if(!word){$("edMsg").textContent=isC?`${label}の言葉を先に入れてください`:t==="qi"?"問題文かキーワードを先に入れてください":"正解の選択肢かキーワードを先に入れてください";return}
+  const key=q.id+":"+t;if(AUTO.busy.has(key))return;AUTO.busy.add(key);q._auto=q._auto||{};const nth=autoN(q,t);renderEditor();
+  const mode=AUTO.mode,short=word.length>20?word.slice(0,20)+"…":word;$("edMsg").textContent=`${label}「${short}」の画像を${mode==="ai"?"AIで作っています…":"さがしています…"}`;
+  try{let b,crop=0;
+    if(mode==="ai"){crop=.09;b=await aiFetch(word,Math.random()*1e6|0,s=>{$("edMsg").textContent=`AIイラストの順番待ち…あと約${s}秒（${label}「${short}」）`},isC?[480,480]:[768,512])}
+    else b=await photoFind(word,nth,isC?480:960);
+    const d=await toDataURL(b,isC?600:1000,crop);if(isC){q.ci=ciOf(q);q.ci[t]=d}else q[t]=d;q._auto[t]=nth+1;$("edMsg").textContent=`${label}を用意しました。合わなければ「別の候補」か自分の画像へ（保存を忘れずに）`}
+  catch(e){$("edMsg").textContent=mode==="ai"?`${label}のAIイラストを作れませんでした。混み合っているかもしれません。少し待つか「写真をさがす」を試してください`:`${label}「${short}」に合う写真が見つかりませんでした。${isC?"言葉":"キーワード"}を変えるか「AIイラスト」か自分の画像を試してください`}
   AUTO.busy.delete(key);if(editing&&editing.qs.includes(q))renderEditor()}
 
 /* ===== エディタ ===== */
 function openEditor(s){editing=s;$("edTitle").value=s.title||"";$("edMsg").textContent="";renderEditor();show("editor")}
-function imgSlot(q,k,label){const src=isImg(q[k])?q[k]:"";
-  return `<div class="imgslot"><b>${label}</b>${src?`<img src="${src}" alt="">`:`<span class="note">未設定</span>`}
-   <div class="row"><span class="btn ghost file">${src?"変更":"画像を選ぶ"}<input type="file" accept="image/*" data-up="${k}"></span>${src?`<button class="btn danger" data-rm="${k}">外す</button>`:""}</div></div>`}
+function imgSlot(q,k,label){const src=isImg(q[k])?q[k]:"";const busy=AUTO.busy.has(q.id+":"+k);const kk=k==="qi"?"qk":"ak";
+  return `<div class="imgslot"><b>${label}</b>${src?`<img src="${src}" alt="">`:`<span class="note">${busy?"生成中…":"未設定"}</span>`}
+   <input type="text" class="kw" data-kw="${kk}" maxlength="40" value="${esc(q[kk]||"")}" placeholder="${k==="qi"?"自動生成のキーワード（空欄なら問題文）":"自動生成のキーワード（空欄なら正解の選択肢）"}" aria-label="${label}の自動生成キーワード">
+   <div class="row"><span class="btn ghost file">${src?"📷 変更":"📷 画像を選ぶ"}<input type="file" accept="image/*" data-up="${k}"></span><button class="btn ghost" data-autoimg="${k}" ${busy?"disabled":""}>${src&&autoN(q,k)?"✨ 別の候補":"✨ 自動生成"}</button>${src?`<button class="btn danger" data-rm="${k}">外す</button>`:""}</div></div>`}
 function chSlot(q,i){const src=ciOf(q)[i];const busy=AUTO.busy.has(q.id+":"+i);
   return `<div class="chslot">${src?`<img src="${src}" alt="選択肢${i+1}の画像">`:`<span class="ph">${busy?"生成中…":"画像なし"}</span>`}
-   <div class="chbtns"><span class="btn ghost file mini">📷 選ぶ<input type="file" accept="image/*" data-up="ci${i}"></span><button class="btn ghost mini" data-auto="${i}" ${busy?"disabled":""}>${src&&q._auto&&q._auto[i]?"✨ 別の候補":"✨ 自動生成"}</button>${src?`<button class="btn danger mini" data-rm="ci${i}" aria-label="選択肢${i+1}の画像を外す">✕</button>`:""}</div></div>`}
+   <div class="chbtns"><span class="btn ghost file mini">📷 選ぶ<input type="file" accept="image/*" data-up="ci${i}"></span><button class="btn ghost mini" data-auto="${i}" ${busy?"disabled":""}>${src&&autoN(q,i)?"✨ 別の候補":"✨ 自動生成"}</button>${src?`<button class="btn danger mini" data-rm="ci${i}" aria-label="選択肢${i+1}の画像を外す">✕</button>`:""}</div></div>`}
 function renderEditor(){
-  $("edAutoBar")||$("edList").insertAdjacentHTML("beforebegin",`<div class="autobar" id="edAutoBar"><label for="edAutoMode">✨ 自動生成の方法</label><select id="edAutoMode"><option value="photo">写真をさがす（ウィキペディア・すぐ出る）</option><option value="ai">AIイラストを作る（1枚に約45秒）</option></select><p class="note" style="margin:0">選択肢の言葉から画像を用意します。自分の画像を使うときは「📷 選ぶ」。</p></div>`);
+  $("edAutoBar")||$("edList").insertAdjacentHTML("beforebegin",`<div class="autobar" id="edAutoBar"><label for="edAutoMode">✨ 自動生成の方法</label><select id="edAutoMode"><option value="photo">写真をさがす（ウィキペディア・すぐ出る）</option><option value="ai">AIイラストを作る（1枚に約45秒）</option></select><p class="note" style="margin:0">選択肢・問題画像・正解画像を言葉から用意します。自分の画像を使うときは「📷 選ぶ」。</p></div>`);
   $("edAutoMode").value=AUTO.mode;$("edAutoMode").onchange=e=>{AUTO.mode=e.target.value;try{localStorage.setItem("qf_automode",AUTO.mode)}catch(_){}};
   $("edList").innerHTML=editing.qs.map((q,n)=>`<div class="qed" data-n="${n}">
    <div class="hd"><b>第${n+1}問</b><button class="btn ghost" data-mv="-1" ${n?"":"disabled"} aria-label="上へ">↑</button><button class="btn ghost" data-mv="1" ${n<editing.qs.length-1?"":"disabled"} aria-label="下へ">↓</button><button class="btn danger" data-del="1">削除</button></div>
@@ -403,12 +409,14 @@ $("edList").addEventListener("input",e=>{const box=e.target.closest(".qed");if(!
   if(e.target.dataset.k==="q")q.q=e.target.value;
   if(e.target.dataset.k==="lim")q.lim=Math.max(3,Math.min(60,+e.target.value||10));
   if(e.target.dataset.c!==undefined)q.c[+e.target.dataset.c]=e.target.value;
+  if(e.target.dataset.kw)q[e.target.dataset.kw]=e.target.value;
   if(e.target.dataset.a!==undefined){q.a=+e.target.dataset.a;box.querySelectorAll(".opt").forEach((o,i)=>o.classList.toggle("cor",i===q.a))}});
 $("edList").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const n=+b.closest(".qed").dataset.n,qs=editing.qs;
   if(b.dataset.mv){const m=n+ +b.dataset.mv;[qs[n],qs[m]]=[qs[m],qs[n]];renderEditor()}
   if(b.dataset.del){if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="本当に削除";return}qs.splice(n,1);if(!qs.length)qs.push(blankQ());renderEditor()}
   if(b.dataset.rm){const k=b.dataset.rm;if(k.startsWith("ci")){qs[n].ci=ciOf(qs[n]);qs[n].ci[+k[2]]=null}else qs[n][k]=null;renderEditor()}
   if(b.dataset.auto!==undefined)autoGen(qs[n],+b.dataset.auto);
+  if(b.dataset.autoimg)autoGen(qs[n],b.dataset.autoimg);
   if(b.dataset.autoall){const q=qs[n];if(q.c.every(c=>!c.trim())){$("edMsg").textContent="先に選択肢の言葉を入れてください";return}[0,1,2,3].forEach(i=>{if(q.c[i].trim())autoGen(q,i)})}
   if(b.dataset.rmall){qs[n].ci=[null,null,null,null];renderEditor()}});
 async function toDataURL(f,max,crop){
@@ -417,14 +425,14 @@ async function toDataURL(f,max,crop){
   return c.toDataURL("image/jpeg",.82)}
 $("edList").addEventListener("change",async e=>{const k=e.target.dataset.up;if(!k||!e.target.files[0])return;const n=+e.target.closest(".qed").dataset.n;
   $("edMsg").textContent="画像を読み込み中…";
-  try{const d=await toDataURL(e.target.files[0],k.startsWith("ci")?600:1200);const q=editing.qs[n];if(k.startsWith("ci")){q.ci=ciOf(q);q.ci[+k[2]]=d;if(q._auto)q._auto[+k[2]]=0}else q[k]=d;$("edMsg").textContent="画像を追加しました（保存を忘れずに）";renderEditor()}
+  try{const d=await toDataURL(e.target.files[0],k.startsWith("ci")?600:1200);const q=editing.qs[n];if(k.startsWith("ci")){q.ci=ciOf(q);q.ci[+k[2]]=d;if(q._auto)q._auto[+k[2]]=0}else{q[k]=d;if(q._auto)q._auto[k]=0}$("edMsg").textContent="画像を追加しました（保存を忘れずに）";renderEditor()}
   catch(err){$("edMsg").textContent="この画像は読み込めませんでした"}});
 $("edAdd").onclick=()=>{editing.qs.push(blankQ());renderEditor();$("edList").lastElementChild.scrollIntoView({behavior:"smooth"})};
 $("edBack").onclick=()=>{show("home");loadSets()};
 $("edSave").onclick=async()=>{
   const bad=editing.qs.findIndex(q=>!q.q.trim()||q.c.some(c=>!c.trim()));
   if(bad>=0){$("edMsg").textContent=`第${bad+1}問の問題文か選択肢が空です`;$("edList").children[bad].scrollIntoView({behavior:"smooth"});return}
-  const data={id:editing.id,title:editing.title.trim()||"無題のセット",qs:editing.qs.map(q=>({id:q.id,q:q.q.trim(),c:q.c.map(c=>c.trim()),a:q.a,lim:q.lim||10,qi:q.qi||null,ai:q.ai||null,ci:ciOf(q)})),updatedAt:Date.now()};
+  const data={id:editing.id,title:editing.title.trim()||"無題のセット",qs:editing.qs.map(q=>({id:q.id,q:q.q.trim(),c:q.c.map(c=>c.trim()),a:q.a,lim:q.lim||10,qi:q.qi||null,ai:q.ai||null,ci:ciOf(q),qk:(q.qk||"").trim(),ak:(q.ak||"").trim()})),updatedAt:Date.now()};
   $("edSave").disabled=true;$("edMsg").textContent="保存中…";
   try{await IDB.put(data);$("edMsg").textContent="保存しました"}catch(e){$("edMsg").textContent="保存できませんでした（容量不足の可能性があります）"}
   $("edSave").disabled=false};
