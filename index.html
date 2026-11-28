@@ -237,6 +237,12 @@ body.pfit #pBody .ch.right::after,body.pfit #pBody .ch .ob{top:4px;right:4px}
   <h1>大忘年会クイズ大会</h1>
   <p class="msg" id="homeMsg"></p>
   <div class="row"><button class="btn" id="newSet">＋ 問題セットを作る</button><span class="btn ghost file">セットを読み込む<input type="file" id="impFile" accept="application/json,.json"></span></div>
+  <div class="box gen" style="margin-top:14px">
+    <b>✨ テーマから問題を自動生成（10問）</b>
+    <div class="row" style="margin-top:8px"><input type="text" id="genTheme" maxlength="40" style="flex:1;min-width:180px" placeholder="例：日本の城、昭和の流行、会社の忘年会あるある"><button class="btn" id="genGo">10問つくる</button></div>
+    <label class="row" style="gap:8px;margin-top:6px;font-size:14px"><input type="checkbox" id="genOrd" style="width:20px;height:20px"> 並べ替え問題も2問まぜる</label>
+    <p class="note" id="genMsg" style="margin:6px 0 0">無料のAIで作ります（30秒ほどかかります）。AIは間違えることがあるので、出来上がったら編集画面で正解を確認してから保存してください。</p>
+  </div>
   <h2>問題セット（出題者用）</h2>
   <div class="sets" id="sets"></div>
   <div class="box narrow" style="margin-top:24px">
@@ -303,11 +309,18 @@ body.pfit #pBody .ch.right::after,body.pfit #pBody .ch .ob{top:4px;right:4px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.11</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.12</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
 <div class="ov hide" id="ov" aria-live="polite"></div>
+<div class="modal hide" id="nextModal"><div><h2 style="margin-top:0">次の問題へ（同じ参加者のまま）</h2>
+  <p class="note" style="margin:0 0 8px">回答者はQRコードを読み直さずに、そのまま次のラウンドに参加できます。</p>
+  <label for="nxSet">問題セット</label><select id="nxSet"></select>
+  <label for="nxNum" style="display:block;margin-top:10px">出題数</label><select id="nxNum"><option value="5">5問</option><option value="10" selected>10問</option><option value="15">15問</option><option value="20">20問</option><option value="0">セットの残り全部</option></select>
+  <p class="note" id="nxInfo" style="margin:4px 0 0"></p>
+  <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="nxKeep" style="width:22px;height:22px"> 得点を引き継ぐ（チェックなしなら0点から）</label>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn ghost" id="nxCancel">やめる</button><button class="btn" id="nxGo">このセットで始める</button></div></div></div>
 <div class="modal hide" id="modal"><div><h2 style="margin-top:0">現在の順位</h2><ol class="list" id="lbList"></ol><button class="btn wide" id="lbClose">閉じる</button></div></div>
 
 <script>
@@ -404,7 +417,7 @@ $("codeGo").onclick=()=>{const c=$("codeIn").value.trim().toLowerCase();if(/^[a-
 
 /* ===== 問題セット ===== */
 let SETS=[],editing=null;
-const sampleSet=()=>({id:"sample",title:"サンプル：一般常識",sample:true,qs:SAMPLE.map(([q,c])=>({id:uid(),q,c:c.slice(),a:0,lim:10,qi:null,ai:null,ci:[null,null,null,null]}))});
+const sampleSet=()=>({id:"sample",title:"サンプル：一般常識",sample:true,qs:SAMPLE.map(([q,c],i)=>({id:"s"+i,q,c:c.slice(),a:0,lim:10,qi:null,ai:null,ci:[null,null,null,null]}))});
 const blankQ=()=>({id:uid(),q:"",c:["","","",""],a:0,lim:10,qi:null,ai:null,ci:[null,null,null,null]});
 const isOrd=q=>q&&q.type==="order";
 const isOk=(c,a)=>Array.isArray(a)?Array.isArray(c)&&c.length===a.length&&c.every((v,i)=>v===a[i]):c===a;
@@ -431,6 +444,34 @@ $("impFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!
     if(!qs.length)throw 0;await IDB.put({id:uid(),title:String(d.title||"読み込んだセット").slice(0,40),qs,updatedAt:Date.now()});$("homeMsg").textContent="問題セットを読み込みました";loadSets()}
   catch(err){$("homeMsg").textContent="このファイルは読み込めませんでした"}};
 $("newSet").onclick=()=>openEditor({id:uid(),title:"",qs:[blankQ()]});
+async function aiQuiz(theme,withOrd){
+  const nOrd=withOrd?2:0,nCh=10-nOrd;
+  const sys="あなたは日本のテレビ番組のクイズ作家です。指示どおりのJSONだけを出力します。";
+  const user=`テーマ「${theme}」で、パーティーで盛り上がるクイズを作ってください。
+- 4択問題を${nCh}問${nOrd?`、並べ替え問題を${nOrd}問`:""}。
+- 4択: {"type":"choice","q":"問題文(60字以内)","c":["正解","誤答","誤答","誤答"]} 正解は必ずcの先頭。誤答は正解とまぎらわしいが明確に誤りのもの。正解が1つに定まらない問題・意見が分かれる問題・最新情報が必要な問題は作らない。
+${nOrd?`- 並べ替え: {"type":"order","q":"〜の順に並べてください(60字以内)","c":["1番目","2番目","3番目","4番目"]} cは正しい順番。年代・大きさ・数値など、順番が客観的に決まるものだけ。
+`:""}- 選択肢は各20字以内。難易度はやさしめ〜ふつうを混ぜる。事実関係は必ず自分で確認し、自信のない問題は入れない。
+- 出力形式: {"title":"セット名(20字以内)","qs":[...]} の1つのJSONのみ。`;
+  let lastErr="";
+  for(let tr=0;tr<3;tr++){
+    try{const r=await fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"openai",seed:Math.random()*1e6|0,messages:[{role:"system",content:sys},{role:"user",content:user}],response_format:{type:"json_object"}})});
+      if(!r.ok){lastErr="HTTP "+r.status;await sleepMs(r.status===429||r.status===402?16000:4000);continue}
+      const j=await r.json();let txt=j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content||"";
+      txt=String(txt).replace(/^```(json)?/i,"").replace(/```$/,"").trim();const d=JSON.parse(txt.slice(txt.indexOf("{"),txt.lastIndexOf("}")+1));
+      const qs=(Array.isArray(d.qs)?d.qs:[]).filter(q=>q&&typeof q.q==="string"&&Array.isArray(q.c)&&q.c.length>=4).slice(0,10).map(q=>{
+        const ord=q.type==="order";const c=q.c.slice(0,4).map(x=>String(x).slice(0,30));
+        if(ord)return {...blankQ(),type:"order",q:q.q.slice(0,150),c};
+        const sh=shuffle([0,1,2,3]);return {...blankQ(),type:"choice",q:q.q.slice(0,150),c:sh.map(i=>c[i]),a:sh.indexOf(0)}});
+      if(qs.length<5){lastErr="too few";continue}
+      return {title:String(d.title||theme).slice(0,40),qs}}
+    catch(e){lastErr=String(e&&e.message||e);await sleepMs(3000)}}
+  throw new Error(lastErr)}
+$("genGo").onclick=async()=>{const theme=$("genTheme").value.trim();if(!theme){$("genMsg").textContent="テーマを入れてください";$("genTheme").focus();return}
+  const b=$("genGo");b.disabled=true;$("genMsg").textContent=`「${theme}」の問題を作っています…（30秒ほど）`;
+  try{const r=await aiQuiz(theme,$("genOrd").checked);openEditor({id:uid(),title:r.title,qs:r.qs});$("edMsg").textContent=`${r.qs.length}問できました。AIは間違えることがあります。正解（緑の印）と選択肢を確認してから「保存する」を押してください`}
+  catch(e){$("genMsg").textContent="うまく作れませんでした。混み合っているかもしれません。少し待ってもう一度押すか、テーマを変えてみてください。"}
+  b.disabled=false};
 
 /* ===== 選択肢画像の自動生成 ===== */
 const AUTO={mode:(()=>{try{return localStorage.getItem("qf_automode")||"photo"}catch(_){return "photo"}})(),busy:new Set(),aiNext:0,aiQ:Promise.resolve()};
@@ -528,7 +569,8 @@ $("suBack").onclick=()=>show("home");
 const newCode=()=>Array.from({length:4},()=>"abcdefghjkmnpqrstuvwxyz23456789"[Math.random()*31|0]).join("");
 $("suGo").onclick=()=>{
   A.init();const s0=G.set;const nq=+$("suNum").value;let qs=s0.sample?shuffle(s0.qs):s0.qs.slice();if(nq>0)qs=qs.slice(0,nq);const s={...s0,qs};
-  G={set:s,shuf:$("suShuf").checked,final2:$("suFinal").checked,cpu:+$("suCpu").value,gid:uid(),seq:0,code:newCode(),
+  const asked={};asked[s0.id]=new Set(qs.map(q=>q.id));
+  G={set:s,setId:s0.id,asked,round:1,shuf:$("suShuf").checked,final2:$("suFinal").checked,cpu:+$("suCpu").value,gid:uid(),seq:0,code:newCode(),
      ph:"lobby",qi:-1,players:new Map(),conns:new Map(),seatN:0,cur:null,lastSt:null,timerRaf:0};
   $("hSeats").innerHTML=seatsHTML();
   show("host");$("hLobby").classList.remove("hide");$("hPlay").classList.add("hide");$("hFinal").classList.add("hide");
@@ -740,20 +782,14 @@ function openLb(){
   midLb()}
 async function midLb(){
   const run=G.lbRun=Date.now();G.skip=false;A.stop();
-  const top=ranked().slice(0,10);const nm=p=>p.name+(p.human?"":"（CPU）");const MED=["#f6c744","#d9dde3","#d08a4c"];
+  const top=ranked().slice(0,10);const nm=p=>p.name+(p.human?"":"（CPU）");
   $("lbList").innerHTML=top.map((p,i)=>`<li data-r="${i}" style="opacity:.35"><span class="r">${i+1}</span><span class="nm">？？？</span><span class="t"></span></li>`).join("");
   $("modal").classList.remove("hide");
   const alive=()=>G&&G.lbRun===run;
   const fill=i=>{const li=$("lbList").querySelector(`li[data-r="${i}"]`);if(!li)return;const p=top[i];li.style.opacity="1";li.style.animation="pop .4s";li.querySelector(".nm").textContent=nm(p);li.querySelector(".t").textContent=`${p.score}点・${p.time.toFixed(1)}秒`;li.scrollIntoView({block:"nearest"})};
   A.sfx("roll");await sleep(850);if(!alive())return;
-  for(let i=top.length-1;i>=3;i--){fill(i);A.sfx("count");await sleep(650);if(!alive())return}
-  for(let i=Math.min(2,top.length-1);i>=0;i--){const p=top[i];
-    ovShow(`<div class="ovin"><p class="t2">現在の${i+1}位は…</p><div class="t1 cd pulse" style="color:${MED[i]}">${i+1}</div></div>`);
-    A.sfx("roll");await sleep(i===0?1500:1000);if(!alive()){ovHide();return}
-    ovShow(`<div class="ovin"><p class="t2" style="color:${MED[i]}">現在${i+1}位</p><div class="t1" style="color:${MED[i]}">${esc(nm(p))}</div><p class="t2">${p.score}点・正解タイム合計 ${p.time.toFixed(1)}秒</p></div>`);
-    if(i===0){confetti(60);A.sfx("fan")}else A.sfx("ok");
-    fill(i);await sleep(i===0?2750:1750);if(!alive()){ovHide();return}}
-  ovHide();if(alive()){G.lbRun=0;G.skip=false}
+  for(let i=top.length-1;i>=0;i--){fill(i);A.sfx(i===0?"ok":"count");await sleep(650);if(!alive())return}
+  G.lbRun=0;G.skip=false
 }
 $("urlSet").onclick=()=>{const v=$("urlIn").value.trim().split("#")[0];if(!usable(v)||/\s/.test(v)){$("urlIn").focus();return}LS.set("joinBase",v);G&&showCode()};
 $("hRankBtn").onclick=()=>G&&G.players&&G.players.size&&openLb();
@@ -784,11 +820,25 @@ async function finalG(){
   $("finWin").innerHTML=`<div class="box"><h2 style="margin-top:0;text-align:center">ベスト3</h2><div class="pod">${podCol(1)}${podCol(0)}${podCol(2)}</div></div>`;
   $("finWin").scrollIntoView({behavior:"smooth",block:"center"});
   G.ph="final";G.skip=false;setTimeout(()=>G&&G.ph==="final"&&A.play("lobby"),1500);
-  setCtrl([["同じメンバーでもう一度",()=>replay(),true],["終了",()=>quitG()]]);
+  setCtrl([["終了",()=>quitG(),true],["次の問題へ進む",()=>openNext()]]);
   push({top:top.map(p=>[p.name,p.score])});
 }
-function replay(){const keep=[...G.players.values()].filter(p=>p.human);G.players=new Map();G.seatN=0;keep.forEach(p=>{p.score=0;p.time=0;p.ans=null;p.seat=G.seatN++;G.players.set(p.key,p)});
-  G.ph="lobby";G.qi=-1;G.cur=null;G.cpuAdded=false;G.gid=uid();G.rk=null;$("hFinal").classList.add("hide");$("hLobby").classList.remove("hide");renderNames();setCtrl([["第1問へ",()=>nextQ()]]);A.play("lobby");push({})}
+function nxPool(){const id=$("nxSet").value;const s0=id==="sample"?sampleSet():SETS.find(x=>x.id===id);if(!s0)return null;const asked=(G.asked&&G.asked[id])||new Set();
+  const rest=s0.qs.filter(q=>!asked.has(q.id));return {s0,rest}}
+function nxInfo(){const r=nxPool();if(!r)return;const n=+$("nxNum").value;$("nxInfo").textContent=r.rest.length?`まだ出していない問題が${r.rest.length}問あります。`+(n&&r.rest.length<n?`足りない分は出題済みの問題から補います。`:""):`このセットは全部出題済みです。出題済みの問題からもう一度選びます。`}
+function openNext(){
+  const all=[...SETS.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)),sampleSet()];
+  $("nxSet").innerHTML=all.map(x=>`<option value="${esc(x.id)}">${esc(x.title||"無題のセット")}（${(x.qs||[]).length}問）</option>`).join("");
+  const cur=G.setId&&all.some(x=>x.id===G.setId)?G.setId:all[0].id;$("nxSet").value=cur;$("nxNum").value="10";$("nxKeep").checked=false;nxInfo();
+  $("nextModal").classList.remove("hide")}
+$("nxSet").onchange=nxInfo;$("nxNum").onchange=nxInfo;$("nxCancel").onclick=()=>$("nextModal").classList.add("hide");
+$("nxGo").onclick=()=>{const r=nxPool();if(!r||!G)return;const n=+$("nxNum").value;const id=$("nxSet").value;
+  let pick=r.s0.sample?shuffle(r.rest):r.rest.slice();if(n>0&&pick.length<n){const used=r.s0.qs.filter(q=>!pick.includes(q));pick=pick.concat(r.s0.sample?shuffle(used):used)}
+  if(n>0)pick=pick.slice(0,n);if(!pick.length)return;
+  G.asked=G.asked||{};G.asked[id]=G.asked[id]||new Set();if(!r.rest.length)G.asked[id]=new Set();pick.forEach(q=>G.asked[id].add(q.id));
+  G.set={...r.s0,qs:pick};G.setId=id;G.round=(G.round||1)+1;$("nextModal").classList.add("hide");replay($("nxKeep").checked)};
+function replay(keepScore){const keep=[...G.players.values()].filter(p=>p.human);G.players=new Map();G.seatN=0;keep.forEach(p=>{if(!keepScore){p.score=0;p.time=0}p.ans=null;p.seat=G.seatN++;G.players.set(p.key,p)});
+  G.ph="lobby";G.qi=-1;G.cur=null;G.cpuAdded=false;G.gid=uid();G.rk=null;G.imgSent=new Set();$("hFinal").classList.add("hide");$("hLobby").classList.remove("hide");renderNames();$("hQno").textContent=`第${G.round||1}ラウンド：${G.set.title||""}（${G.set.qs.length}問）`;setCtrl([["第1問へ",()=>nextQ()]]);A.play("lobby");push({round:G.round||1})}
 function quitG(){if(!G)return;A.stop();clearInterval(G.typer);clearTimeout(G.rt);cancelAnimationFrame(G.timerRaf);
   G.ph="end";G.cur=null;push({});const g=G;
   setTimeout(()=>{if(!g.mq)return;const P2=(t)=>{try{g.mq.publish(g.T+t,"",{qos:1,retain:true})}catch(e){}};P2("/st");(g.imgSent||new Set()).forEach(id=>P2("/img/"+id));g.players.forEach(p=>{if(p.human)P2("/me/"+p.key)});setTimeout(()=>{try{g.mq.end()}catch(e){}},1500)},600);
@@ -800,6 +850,7 @@ window.addEventListener("beforeunload",e=>{if(G&&G.ph&&G.ph!=="lobby"&&G.ph!=="e
 let P=null;
 function startPlayer(code,bi){
   show("player");$("pCode").textContent=code.toUpperCase();$("pName").value=LS.get("quizName","");
+  if(LS.get("joinedCode","")===code&&LS.get("quizName",""))setTimeout(()=>{if(P&&!P.mq&&!$("pGo").disabled)$("pGo").click()},300);
   let key=LS.get("quizKey","");if(!/^[a-z0-9]{6,20}$/.test(key)){key=uid()+uid().slice(0,4);LS.set("quizKey",key)}
   P={code,bi:bi||0,key,mq:null,T:"qf26/"+code,st:null,me:null,imgs:new Map(),gid:null,seq:0,my:{},openedAt:0,lastPh:"",lastQ:"",joined:false};
 }
@@ -821,9 +872,12 @@ $("pGo").onclick=async()=>{
     if(topic===P.T+"/st")pOnData(d);
     else if(topic===P.T+"/me/"+P.key){if(typeof d.gid!=="string")return;P.me=d;if(d.q&&d.a!=null&&!P.my[d.q]&&d.gid===P.gid)P.my[d.q]={c:d.a,t:0};pRender()}
     else if(topic.startsWith(P.T+"/img/")){const id=topic.slice((P.T+"/img/").length);if(isImg(d.d)){P.imgs.set(id,d.d);pRender()}}});
-  P.hb=setInterval(pHello,15000);
+  P.hb=setInterval(pHello,15000);LS.set("joinedCode",P.code);
   P.joined=true;$("pJoin").classList.add("hide");$("pGame").classList.remove("hide");$("pMe").textContent=P.name;pRender();
 };
+function pWake(){if(!P||!P.mq)return;try{if(!P.mq.connected){P.mq.reconnect()}else{P.mq.subscribe([P.T+"/st",P.T+"/me/"+P.key,P.T+"/img/#"],{qos:1})}}catch(e){}pHello();pRender()}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pWake()});
+window.addEventListener("pageshow",()=>pWake());window.addEventListener("online",()=>pWake());window.addEventListener("focus",()=>pWake());
 function pHello(){try{P.mq&&P.mq.publish(P.T+"/up",JSON.stringify({type:"hello",key:P.key,name:P.name}),{qos:1})}catch(e){}}
 function pOnData(d){
   if(d.type!=="st"||typeof d.gid!=="string"||typeof d.seq!=="number")return;
@@ -842,7 +896,7 @@ function pRender(){
   if(!d){B.innerHTML=`<div class="box"><p class="mid pulse">出題者の画面とつながるのを待っています…</p></div>`;return}
   const q=d.q,img=q&&q.img?P.imgs.get(q.img)||"":"";
   const head=q?`<div class="qcard" style="margin-top:12px"><div class="qno">${q.pts===2?"最終問題（2ポイント）":`第${esc(d.qn)}問 / 全${esc(d.total)}問`}${isOrd(q)?"　並べ替え":""}</div><div class="qtext" style="font-size:20px">${esc(q.text)}</div>${img?`<img class="qimg" src="${img}" alt="問題画像">`:""}</div>`:"";
-  if(d.ph==="lobby"){B.innerHTML=`<div class="box"><p class="mid">参加しました！</p><p class="mid pulse">まもなく第1問…</p><p class="note" style="text-align:center">現在 ${esc(d.n)}人が出場中</p></div>`;return}
+  if(d.ph==="lobby"){B.innerHTML=`<div class="box"><p class="mid">${d.round>1?`第${esc(d.round)}ラウンド！`:"参加しました！"}</p><p class="mid pulse">まもなく第1問…</p><p class="note" style="text-align:center">現在 ${esc(d.n)}人が出場中</p></div>`;return}
   if(d.ph==="opening"||d.ph==="ready"){B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">いよいよ開幕！</p><p class="big pulse" style="font-size:clamp(36px,10vw,56px)">まもなく<br>スタート</p><p class="note">出題者の画面に注目！</p></div>`;return}
   if(d.ph==="intro"){B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">${d.last?"泣いても笑っても":"QUESTION"}</p><p class="big" style="animation:pop .6s">${d.last?"最終問題":"第"+esc(d.intro)+"問"}</p>${d.last&&d.total?`<p class="note">ボタンの準備を！</p>`:`<p class="note">ボタンの準備を！</p>`}</div>`;return}
   if(d.ph==="finalrev"){B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">最終結果発表中！</p><p class="big pulse" style="font-size:clamp(34px,9vw,52px)">あなたの順位は…</p><p class="note">出題者の画面に注目！ 1位の発表のあとに表示されます</p></div>`;return}
