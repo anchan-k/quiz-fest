@@ -360,11 +360,11 @@ async function toEn(word){if(/^[\x00-\x7f]+$/.test(word))return word;let mm="",d
   if(dict||!mm){try{const j=await (await fetch("https://ja.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=langlinks&lllang=en&redirects=1&titles="+encodeURIComponent(word))).json();const pg=Object.values(j.query.pages)[0];wk=pg.langlinks?pg.langlinks[0]["*"]:""}catch(e){}}
   const en=[wk,mm].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", ");return en||word}
 function aiFetch(word,seed,onWait){
-  let en=word;const run=async()=>{en=await toEn(word);for(let tr=0;tr<3;tr++){const w=AUTO.aiNext-Date.now();if(w>0){onWait(Math.ceil(w/1000));await sleepMs(w)}
+  let en=word;const run=async()=>{en=await toEn(word);for(let tr=0;tr<5;tr++){const w=AUTO.aiNext-Date.now();if(w>0){onWait(Math.ceil(w/1000));await sleepMs(w)}
     AUTO.aiNext=Date.now()+46000;
     const u="https://image.pollinations.ai/prompt/"+encodeURIComponent(en+", cute colorful illustration, simple plain background, centered, no text, no letters")+"?width=480&height=480&nologo=true&seed="+seed;
-    const r=await fetch(u);if(r.ok){const b=await r.blob();if(/^image\//.test(b.type))return b}
-    if(r.status!==402&&r.status!==429)throw new Error("ai "+r.status)}throw new Error("ai busy")};
+    let r;try{r=await fetch(u)}catch(e){AUTO.aiNext=Date.now()+15000;continue}if(r.ok){const b=await r.blob();if(/^image\//.test(b.type))return b}
+    if(r.status!==402&&r.status!==429&&r.status<500)throw new Error("ai "+r.status);if(r.status>=500)AUTO.aiNext=Date.now()+15000}throw new Error("ai busy")};
   const p=AUTO.aiQ.then(run,run);AUTO.aiQ=p.catch(()=>{});return p}
 const sleepMs=ms=>new Promise(r=>setTimeout(r,ms));
 async function autoGen(q,i){
