@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>200人早押しクイズ祭</title>
+<title>大忘年会クイズ大会</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous"></script>
@@ -134,7 +134,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px soli
 <div class="wrap">
 
 <section id="home">
-  <h1>200人早押しクイズ祭</h1>
+  <h1>大忘年会クイズ大会</h1>
   <p class="msg" id="homeMsg"></p>
   <div class="row"><button class="btn" id="newSet">＋ 問題セットを作る</button><span class="btn ghost file">セットを読み込む<input type="file" id="impFile" accept="application/json,.json"></span></div>
   <h2>問題セット（出題者用）</h2>
@@ -161,6 +161,8 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px soli
   <div class="box" style="display:grid;gap:12px">
     <div><label for="suCpu">CPU出場者（ひな壇を埋める架空の人）</label>
       <select id="suCpu"><option value="0">なし（参加者だけ）</option><option value="20">20人</option><option value="50">50人</option><option value="100">100人</option><option value="199" selected>200席まで埋める</option></select></div>
+    <div><label for="suNum">出題数</label>
+      <select id="suNum"><option value="5">5問</option><option value="10" selected>10問</option><option value="15">15問</option><option value="20">20問</option><option value="0">セットの全問題</option></select><p class="note" id="suInfo" style="margin:4px 0 0"></p></div>
     <label class="row" style="gap:8px"><input type="checkbox" id="suShuf" checked style="width:22px;height:22px"> 選択肢の順番をシャッフル</label>
     <label class="row" style="gap:8px"><input type="checkbox" id="suFinal" checked style="width:22px;height:22px"> 最終問題は正解で2ポイント</label>
     <button class="btn wide" id="suGo">参加受付をはじめる</button>
@@ -188,7 +190,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px soli
 
 <section id="player" class="hide narrow">
   <div id="pJoin">
-    <h1>200人早押しクイズ祭</h1>
+    <h1>大忘年会クイズ大会</h1>
     <div class="box"><p style="margin:0 0 8px">参加コード <b class="big" id="pCode" style="color:var(--gold);font-size:24px"></b></p>
       <label for="pName">あなたの名前（ひな壇に表示）</label><input type="text" id="pName" maxlength="10" placeholder="例：クイズ太郎">
       <button class="btn wide" id="pGo">参加する</button><p class="msg" id="pMsg"></p></div>
@@ -200,7 +202,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px soli
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px">番組の形式にヒントを得たオリジナルのゲームです。BGMもこのページで作ったオリジナル曲で、CPU出場者は架空の人物です。（ver.3）</p>
+<p class="note" style="text-align:center;margin-top:24px">番組の形式にヒントを得たオリジナルのゲームです。BGMもこのページで作ったオリジナル曲で、CPU出場者は架空の人物です。（ver.4）</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -365,11 +367,11 @@ $("edSave").onclick=async()=>{
 
 /* ===== 出題者：ゲーム進行 ===== */
 let G=null;
-function openSetup(s){G={set:s};$("suTitle").textContent=s.title;show("setup")}
+function openSetup(s){G={set:s};$("suTitle").textContent=s.title;$("suNum").value="10";$("suInfo").textContent=`このセットは全${(s.qs||[]).length}問です。多い場合は${s.sample?"ランダムに":"最初から順に"}選んで出題します。`;show("setup")}
 $("suBack").onclick=()=>show("home");
 const newCode=()=>Array.from({length:4},()=>"abcdefghjkmnpqrstuvwxyz23456789"[Math.random()*31|0]).join("");
 $("suGo").onclick=()=>{
-  A.init();const s=G.set;
+  A.init();const s0=G.set;const nq=+$("suNum").value;let qs=s0.sample?shuffle(s0.qs):s0.qs.slice();if(nq>0)qs=qs.slice(0,nq);const s={...s0,qs};
   G={set:s,shuf:$("suShuf").checked,final2:$("suFinal").checked,cpu:+$("suCpu").value,gid:uid(),seq:0,code:newCode(),
      ph:"lobby",qi:-1,players:new Map(),conns:new Map(),seatN:0,cur:null,lastSt:null,timerRaf:0};
   $("hSeats").innerHTML=seatsHTML();
@@ -406,7 +408,8 @@ async function connectHost(){
   showCode();push({});
 }
 function sendMe(pl){if(!pl||!pl.human)return;const st=G.lastSt||{};
-  pub("/me/"+pl.key,{gid:G.gid,seq:G.seq,s:pl.score,t:+pl.time.toFixed(2),r:G.rk&&(st.ph==="reveal"||st.ph==="final")?G.rk.get(pl.key)||null:null,a:pl.ans?pl.ans.c:null,q:G.cur?G.cur.id:null},true)}
+  const hr=(st.ph==="reveal"&&G.qi>=G.set.qs.length-1)||st.ph==="finalrev";
+  pub("/me/"+pl.key,{gid:G.gid,seq:G.seq,hr,s:pl.score,t:+pl.time.toFixed(2),r:!hr&&G.rk&&(st.ph==="reveal"||st.ph==="final")?G.rk.get(pl.key)||null:null,a:pl.ans?pl.ans.c:null,q:G.cur?G.cur.id:null},true)}
 function onMsg(d){
   if(!d||typeof d!=="object"||typeof d.key!=="string"||!/^[a-z0-9]{6,20}$/.test(d.key))return;
   if(d.type==="hello"&&typeof d.name==="string"){
@@ -450,7 +453,7 @@ function confetti(n=70){const o=$("ov");const cs=["#f6c744","#e5483d","#2f7de1",
 async function opening(){
   G.ph="opening";G.skip=false;A.stop();push({});
   setCtrl([["演出をスキップ",()=>{G.skip=true},true]]);
-  ovShow(`<div class="beams"></div><div class="ovin"><p class="t2">さあ、はじまりました！</p><div class="t1">大忘年会<br>クイズ祭</div></div>`);
+  ovShow(`<div class="beams"></div><div class="ovin"><p class="t2">さあ、はじまりました！</p><div class="t1">大忘年会<br>クイズ大会</div></div>`);
   confetti();A.sfx("fan");await sleep(4200);
   if(!G)return;
   if(!G.cpuAdded){addCpus();G.cpuAdded=true}
@@ -559,18 +562,22 @@ function openLb(){const rk=ranked().slice(0,15).map((p,i)=>({r:i+1,name:p.name+(
 $("urlSet").onclick=()=>{const v=$("urlIn").value.trim().split("#")[0];if(!usable(v)||/\s/.test(v)){$("urlIn").focus();return}LS.set("joinBase",v);G&&showCode()};
 $("hRankBtn").onclick=()=>G&&G.players&&G.players.size&&openLb();
 $("bgmBtn").onclick=()=>{A.init();$("bgmBtn").textContent=A.toggle()?"BGM オン":"BGM オフ"};
-function finalG(){
-  G.ph="drum";setCtrl([]);A.sfx("roll");
-  setTimeout(()=>{
-    if(!G)return;G.ph="final";A.sfx("fan");setTimeout(()=>G&&G.ph==="final"&&A.play("lobby"),3600);
-    const rk=ranked();const top=rk.slice(0,10).map(p=>[p.name,p.score]);const w=rk[0];
-    $("hPlay").classList.add("hide");const F=$("hFinal");
-    F.innerHTML=`<div class="podium box"><p style="margin:0;font-weight:800">優勝</p><p class="big">${esc(w?w.name:"-")}</p><p style="margin:0">${w?`${w.score}点・正解タイム合計 ${w.time.toFixed(1)}秒`:""}</p></div>
-     <div class="box"><p style="margin:0;font-weight:800">トップ10</p><ol class="list">${lbRows(rk.slice(0,10).map((p,i)=>({r:i+1,name:p.name+(p.human?"":"（CPU）"),s:p.score,time:p.time})))}</ol></div>`;
-    F.classList.remove("hide");
-    setCtrl([["同じメンバーでもう一度",()=>replay(),true],["終了",()=>quitG()]]);
-    push({top});
-  },1600);
+async function finalG(){
+  G.ph="finalrev";G.skip=false;A.stop();push({});
+  setCtrl([["発表をスキップ",()=>{if(G)G.skip=true},true]]);
+  const rk=ranked();const top=rk.slice(0,10);
+  $("hPlay").classList.add("hide");const F=$("hFinal");
+  F.innerHTML=`<div class="box"><h2 style="margin-top:0">最終結果発表</h2><ol class="list" id="finList">${top.map((p,i)=>`<li data-r="${i}" style="opacity:.35"><span class="r">${i+1}</span><span class="nm">？？？</span><span class="t"></span></li>`).join("")}</ol></div><div id="finWin"></div>`;
+  F.classList.remove("hide");
+  const fill=i=>{const li=F.querySelector(`li[data-r="${i}"]`);if(!li)return;const p=top[i];li.style.opacity="1";li.style.animation="pop .5s";li.querySelector(".nm").textContent=p.name+(p.human?"":"（CPU）");li.querySelector(".t").textContent=`${p.score}点・${p.time.toFixed(1)}秒`};
+  A.sfx("roll");await sleep(1700);if(!G)return;
+  for(let i=top.length-1;i>=1;i--){fill(i);A.sfx("count");await sleep(i<=3?2200:1300);if(!G)return}
+  if(top[0]){A.sfx("roll");await sleep(1800);if(!G)return;fill(0);const w=top[0];
+    $("finWin").innerHTML=`<div class="podium box"><p style="margin:0;font-weight:800">優勝</p><p class="big">${esc(w.name)}</p><p style="margin:0">${w.score}点・正解タイム合計 ${w.time.toFixed(1)}秒</p></div>`;
+    $("finWin").scrollIntoView({behavior:"smooth",block:"nearest"});A.sfx("fan")}
+  G.ph="final";G.skip=false;setTimeout(()=>G&&G.ph==="final"&&A.play("lobby"),3600);
+  setCtrl([["同じメンバーでもう一度",()=>replay(),true],["終了",()=>quitG()]]);
+  push({top:top.map(p=>[p.name,p.score])});
 }
 function replay(){const keep=[...G.players.values()].filter(p=>p.human);G.players=new Map();G.seatN=0;keep.forEach(p=>{p.score=0;p.time=0;p.ans=null;p.seat=G.seatN++;G.players.set(p.key,p)});
   G.ph="lobby";G.qi=-1;G.cur=null;G.cpuAdded=false;G.gid=uid();G.rk=null;$("hFinal").classList.add("hide");$("hLobby").classList.remove("hide");renderNames();setCtrl([["第1問へ",()=>nextQ()]]);A.play("lobby");push({})}
@@ -622,13 +629,14 @@ function pOnData(d){
 function pRender(){
   const d=P.st,B=$("pBody");
   const M=P.me&&d&&P.me.gid===d.gid?P.me:null;
-  if(M){$("pScore").textContent=M.s;if(M.r)$("pRank").textContent=M.r}
+  if(M){$("pScore").textContent=M.s;if(M.hr)$("pRank").textContent="？";else if(M.r)$("pRank").textContent=M.r}
   if(!d){B.innerHTML=`<div class="box"><p class="mid pulse">出題者の画面とつながるのを待っています…</p></div>`;return}
   const q=d.q,img=q&&q.img?P.imgs.get(q.img)||"":"";
   const head=q?`<div class="qcard" style="margin-top:12px"><div class="qno">${q.pts===2?"最終問題（2ポイント）":`第${esc(d.qn)}問 / 全${esc(d.total)}問`}</div><div class="qtext" style="font-size:20px">${esc(q.text)}</div>${img?`<img class="qimg" src="${img}" alt="問題画像">`:""}</div>`:"";
   if(d.ph==="lobby"){B.innerHTML=`<div class="box"><p class="mid">参加しました！</p><p class="mid pulse">まもなく第1問…</p><p class="note" style="text-align:center">現在 ${esc(d.n)}人が出場中</p></div>`;return}
   if(d.ph==="opening"||d.ph==="ready"){B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">いよいよ開幕！</p><p class="big pulse" style="font-size:clamp(36px,10vw,56px)">まもなく<br>スタート</p><p class="note">出題者の画面に注目！</p></div>`;return}
   if(d.ph==="intro"){B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">${d.last?"泣いても笑っても":"QUESTION"}</p><p class="big" style="animation:pop .6s">${d.last?"最終問題":"第"+esc(d.intro)+"問"}</p>${d.last&&d.total?`<p class="note">ボタンの準備を！</p>`:`<p class="note">ボタンの準備を！</p>`}</div>`;return}
+  if(d.ph==="finalrev"){B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">最終結果発表中！</p><p class="big pulse" style="font-size:clamp(34px,9vw,52px)">あなたの順位は…</p><p class="note">出題者の画面に注目！ 1位の発表のあとに表示されます</p></div>`;return}
   if(d.ph==="end"){B.innerHTML=`<div class="box"><p class="mid">ゲームは終了しました</p></div>`;return}
   if(d.ph==="final"){const me=M||{s:0,t:0,r:null};const top=Array.isArray(d.top)?d.top:[];
     B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">あなたの最終順位</p><p class="big">${esc(me.r??"-")}<span style="font-size:.4em">位</span></p><p style="margin:0">${esc(me.s)}点・正解タイム合計 ${esc(me.t)}秒</p></div>
