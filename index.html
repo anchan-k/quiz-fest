@@ -200,7 +200,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px soli
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px">番組の形式にヒントを得たオリジナルのゲームです。BGMもこのページで作ったオリジナル曲で、CPU出場者は架空の人物です。</p>
+<p class="note" style="text-align:center;margin-top:24px">番組の形式にヒントを得たオリジナルのゲームです。BGMもこのページで作ったオリジナル曲で、CPU出場者は架空の人物です。（ver.3）</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -384,7 +384,7 @@ function showCode(){
   $("hCode").textContent=$("hCode2").textContent=G.code.toUpperCase();
   const base=joinBase();$("qr").innerHTML="";$("urlFix").classList.toggle("hide",usable(location.href.split("#")[0]));
   if(!base){$("hUrl").textContent="";$("qr").innerHTML=`<p style="margin:0;font-weight:800;color:#b3182f">このページはネット上のURLで開かれていないため、スマホで使えるQRコードを作れません。下にこのページを置いたURLを入れてください。</p>`;return}
-  const url=base+"#join-"+G.code+(G.bi?"-"+G.bi:"");$("hUrl").textContent=url;
+  const url=base.split("?")[0]+"?v="+Date.now().toString(36)+"#join-"+G.code+(G.bi?"-"+G.bi:"");$("hUrl").textContent=url;
   try{new QRCode($("qr"),{text:url,width:320,height:320,colorDark:"#000000",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.L})}catch(e){$("qr").textContent="QRコードを表示できません。下のURLか参加コードを伝えてください。"}
 }
 const pub=(t,obj,retain)=>{try{G&&G.mq&&G.mq.publish(G.T+t,obj==null?"":JSON.stringify(obj),{qos:1,retain:!!retain})}catch(e){}};
@@ -592,8 +592,9 @@ $("pGo").onclick=async()=>{
   const name=$("pName").value.trim().slice(0,10);if(!name){$("pMsg").textContent="名前を入れてください";return}
   LS.set("quizName",name);A.init();A.sfx("tap");P.name=name;
   if(P.mq){pHello();return}
-  $("pGo").disabled=true;$("pMsg").textContent="接続中…";
+  $("pGo").disabled=true;$("pMsg").textContent="接続中…（1/2 通信部品を読み込み中）";
   if(!(await loadMqtt())){$("pMsg").textContent="通信部品を読み込めませんでした。電波の良い場所で再読み込みしてください。";$("pGo").disabled=false;return}
+  $("pMsg").textContent="接続中…（2/2 通信サーバーに接続中）";
   let cl=await connectBroker(P.bi);
   if(!cl){$("pMsg").textContent="通信サーバーにつながりませんでした。Wi-Fiを切ってモバイル回線で試すか、電波の良い場所でもう一度押してください。";$("pGo").disabled=false;return}
   P.mq=cl;
