@@ -323,6 +323,7 @@ body.hfit #hPlay>.qcard.qwimg .qvid{max-height:36vh;max-width:46vw}
 .rdemo em{position:absolute;top:-10px;right:-10px;width:24px;height:24px;border-radius:50%;background:#ff1e3c;color:#fff;font:800 14px/24px "M PLUS Rounded 1c",sans-serif;font-style:normal;text-align:center}
 .rules .btn.wide{align-self:center;min-width:260px;font-size:clamp(18px,2vw,26px)}
 @media(max-width:760px){.rgrid{grid-template-columns:minmax(0,1fr)}}
+.ov .readyov .t1{font-size:clamp(40px,8vw,110px)}.ov .readyov .t2{font-size:clamp(16px,2.4vw,32px);color:#fff;opacity:.95}
 </style>
 </head>
 <body>
@@ -425,7 +426,7 @@ body.hfit #hPlay>.qcard.qwimg .qvid{max-height:36vh;max-width:46vw}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.32</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.33</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -946,7 +947,7 @@ async function opening(){
     for(let i=0;i<ps.length&&G&&!G.skip;i++){paintSeat(ps[i]);const s=$("hSeats").children[ps[i].seat];if(s){s.classList.add("on");setTimeout(()=>s.classList.remove("on"),500)}if(i%8===0)await sleep(step*8)}
     await sleep(900)}
   if(!G)return;paintSeats();A.stop();
-  if(rd>1){G.ph="ready";G.skip=false;push({round:rd});$("hQlabel").textContent=`第${rd}ラウンド`;$("hQtext").textContent="まもなく開始！ 準備ができたら「出題を開始する」を押してください";
+  if(rd>1){G.ph="ready";G.skip=false;push({round:rd});ovShow(`<div class="ovin readyov"><p class="t1">まもなく開始！</p><p class="t2">準備ができたら「出題を開始する」を押してください</p></div>`);
     await new Promise(r=>setCtrl([["出題を開始する",()=>{setCtrl([]);r()}]]));if(!G)return}
   if(rd>1||!G.skip){G.skip=false;G.ph="count";for(const n of ["3","2","1"]){push({cd:n},true);ovShow(`<div class="ovin"><div class="t1 cd">${n}</div></div>`);A.sfx("count");await sleep(900);if(!G)return}
     push({cd:"go"},true);ovShow(`<div class="beams"></div><div class="ovin"><div class="t1">スタート！</div></div>`);A.sfx("go");await sleep(900)}
