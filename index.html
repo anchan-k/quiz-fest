@@ -264,6 +264,11 @@ body.pfit #pBody .mult{font-size:12px;margin-top:2px}
 #sndBox summary{list-style-position:inside}
 #warnBar{position:sticky;top:0;z-index:20;background:#ffe08a;color:#3a1a00;font-weight:800;padding:10px 14px;line-height:1.5;text-align:center;box-shadow:0 2px 8px #0006}
 .rkon{animation:pop .5s}.rkon b{color:#ffe066!important;text-shadow:0 0 10px #ffd84d}
+.cpnote{margin:6px 0 4px;font-size:13px;line-height:1.55;background:#ffffff12;border-left:4px solid #f6c744;padding:6px 10px;border-radius:6px}
+.fincur{display:flex;align-items:baseline;gap:14px;justify-content:center;padding:10px 14px;margin-bottom:8px;border-radius:14px;background:#fff8ec;color:#2a0a10;font-weight:800}
+.fincur .r{font-family:"Dela Gothic One";font-size:clamp(34px,5vw,60px);color:#d81b3c}.fincur .r::after{content:"位";font-size:.45em;margin-left:2px}
+.fincur .nm{font-size:clamp(20px,3vw,36px)}.fincur .t{font-size:clamp(14px,1.8vw,20px);opacity:.75}
+.finlist{max-height:46vh;overflow:auto;margin:0}.finlist li.me{background:#ffe06633;outline:2px solid #f6c744}
 </style>
 </head>
 <body>
@@ -280,7 +285,8 @@ body.pfit #pBody .mult{font-size:12px;margin-top:2px}
     <p class="note" id="genMsg" style="margin:6px 0 0">無料のAIで作ります（30秒ほどかかります）。AIは間違えることがあるので、出来上がったら編集画面で正解を確認してから保存してください。</p>
   </div>
   <details class="box" id="sndBox" style="margin-top:14px"><summary style="cursor:pointer;font-weight:800">🎵 自分で用意した音を使う（出題者の端末だけ）</summary>
-    <p class="note" style="margin:8px 0">ここで選んだ音声ファイルは<b>この端末のブラウザの中だけ</b>に保存されて、出題者の画面で流れます。インターネット上には公開されません。設定していない場面は、アプリのオリジナル音が流れます。曲を使ってよいかどうかは、ご自身で確認してください。</p>
+    <label class="row" style="gap:8px;margin-top:10px;font-weight:800"><input type="checkbox" class="sndOn" style="width:22px;height:22px"> 用意した音源を使う</label>
+    <p class="cpnote">⚠️ テレビ番組の音源や市販の曲には著作権があります。使ってよいと確認できたものだけを、身内の集まりの範囲で使ってください。ファイルはこの端末の中だけに保存され、ネット上には公開されません。オフにすると、すべてアプリのオリジナル音になります。</p>
     <div id="sndList"></div></details>
   <h2>問題セット（出題者用）</h2>
   <div class="sets" id="sets"></div>
@@ -311,6 +317,8 @@ body.pfit #pBody .mult{font-size:12px;margin-top:2px}
     <label class="row" style="gap:8px"><input type="checkbox" id="suShuf" checked style="width:22px;height:22px"> 選択肢の順番をシャッフル</label>
     <label class="row" style="gap:8px"><input type="checkbox" id="suBonus" checked style="width:22px;height:22px"> 真ん中の問題をボーナス問題にする（得点2倍・タイムも2倍で加算）</label>
     <label class="row" style="gap:8px"><input type="checkbox" id="suFinal" checked style="width:22px;height:22px"> 最終問題は得点3倍（タイムも3倍で加算）</label>
+    <div class="box" style="margin:10px 0;padding:10px 12px"><label class="row" style="gap:8px;font-weight:800"><input type="checkbox" class="sndOn" style="width:22px;height:22px"> 用意した音源を使う <span class="note" id="suSndN" style="margin:0;font-weight:400"></span></label>
+      <p class="cpnote" style="margin:6px 0 0">⚠️ 番組の音源や市販の曲には著作権があります。権利上問題ないものだけを、身内の集まりの範囲で使ってください。音源は最初の画面の「🎵 自分で用意した音を使う」で設定します。</p></div>
     <button class="btn wide" id="suGo">参加受付をはじめる</button>
   </div>
 </section>
@@ -349,7 +357,7 @@ body.pfit #pBody .mult{font-size:12px;margin-top:2px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.19</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.20</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -469,13 +477,15 @@ const IDB={db:null,mem:new Map(),
   async aput(k,v){if(!this.db||!this.db.objectStoreNames.contains("audio")){this.am.set(k,v);return}await this.atx("readwrite",s=>s.put(v,k))},
   async adel(k){if(!this.db||!this.db.objectStoreNames.contains("audio")){this.am.delete(k);return}await this.atx("readwrite",s=>s.delete(k))}};
 /* ===== 自分で用意した音（この端末だけに保存） ===== */
-const SND={slots:[["normal","通常問題の出題音","シンキングタイム中に流れます（通常問題）"],["bonus","ボーナス問題の音","シンキングタイム15秒で流れます"],["final","最終問題の音","シンキングタイム20秒で流れます"],["reveal","正解発表の音","正解発表のときに流れます"]],
+const SND={on:(()=>{try{return localStorage.getItem("qf_snd_on")!=="0"}catch(e){return true}})(),
+  slots:[["entry","エントリー曲","参加受付中（QRコードを表示している間）にくり返し流れます"],["normal","通常問題の出題音","シンキングタイム中に流れます（通常問題）"],["bonus","ボーナス問題の音","シンキングタイム15秒で流れます"],["final","最終問題の音","シンキングタイム20秒で流れます"],["reveal","正解発表の音","正解発表のときに流れます"],["finale","最終結果発表の曲","最終結果を発表している間に流れます"]],
   el:{},info:{},cur:null,
   async load(){for(const [k] of this.slots){const v=await IDB.aget("snd_"+k).catch(()=>null);this.set(k,v)}},
   set(k,v){const old=this.el[k];if(old){try{old.pause()}catch(e){}URL.revokeObjectURL(old.src)}delete this.el[k];delete this.info[k];
     if(v&&v.blob){const a=new Audio(URL.createObjectURL(v.blob));a.preload="auto";this.el[k]=a;this.info[k]={name:v.name||"音声ファイル"}}},
-  has(k){return !!this.el[k]},
-  play(k,lim){const a=this.el[k];if(!a)return false;this.stopAll(true);a.loop=!!(lim&&a.duration&&lim>a.duration+.2);a.volume=A.on?1:0;try{a.currentTime=0}catch(e){}const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{});this.cur=a;return true},
+  has(k){return this.on&&!!this.el[k]},
+  setOn(v){this.on=!!v;try{localStorage.setItem("qf_snd_on",v?"1":"0")}catch(e){}if(!v)this.stopAll(true);syncSndUI()},
+  play(k,lim,loop){const a=this.el[k];if(!a||!this.on)return false;this.stopAll(true);a.loop=!!loop||!!(lim&&a.duration&&lim>a.duration+.2);a.volume=A.on?1:0;try{a.currentTime=0}catch(e){}const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{});this.cur=a;return true},
   stopAll(now){Object.values(this.el).forEach(a=>{if(a.paused)return;if(now){a.pause();return}let v=a.volume;const f=setInterval(()=>{v-=.1;if(v<=0){clearInterval(f);a.pause();a.volume=A.on?1:0}else a.volume=v},40)});this.cur=null},
   mute(on){Object.values(this.el).forEach(a=>a.volume=on?1:0)}};
 
@@ -527,7 +537,9 @@ $("impFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!
     if(!qs.length)throw 0;await IDB.put({id:uid(),title:String(d.title||"読み込んだセット").slice(0,40),qs,updatedAt:Date.now()});$("homeMsg").textContent="問題セットを読み込みました";loadSets()}
   catch(err){$("homeMsg").textContent="このファイルは読み込めませんでした"}};
 $("newSet").onclick=()=>openEditor({id:uid(),title:"",qs:[blankQ()]});
-function renderSnd(){$("sndList").innerHTML=SND.slots.map(([k,label,desc])=>`<div class="sndrow"><div><b>${label}</b><br><span class="note" style="margin:0">${desc}</span><br><span class="sndst ${SND.has(k)?"ok":""}">${SND.has(k)?"設定済み："+esc(SND.info[k].name):"未設定（オリジナル音）"}</span></div>
+function syncSndUI(){document.querySelectorAll(".sndOn").forEach(c=>c.checked=SND.on);const n=SND.slots.filter(([k])=>SND.el[k]).length;const e=$("suSndN");if(e)e.textContent=`（設定済み ${n}/${SND.slots.length}）`}
+document.addEventListener("change",e=>{if(e.target.classList&&e.target.classList.contains("sndOn"))SND.setOn(e.target.checked)});
+function renderSnd(){syncSndUI();$("sndList").innerHTML=SND.slots.map(([k,label,desc])=>`<div class="sndrow"><div><b>${label}</b><br><span class="note" style="margin:0">${desc}</span><br><span class="sndst ${SND.has(k)?"ok":""}">${SND.has(k)?"設定済み："+esc(SND.info[k].name):"未設定（オリジナル音）"}</span></div>
   <div class="row"><span class="btn ghost file mini">${SND.has(k)?"変更":"ファイルを選ぶ"}<input type="file" accept="audio/*" data-snd="${k}"></span>${SND.has(k)?`<button class="btn ghost mini" data-sndplay="${k}">▶ 試聴</button><button class="btn danger mini" data-snddel="${k}">外す</button>`:""}</div></div>`).join("")}
 $("sndList").addEventListener("change",async e=>{const k=e.target.dataset.snd;if(!k||!e.target.files[0])return;const f=e.target.files[0];
   if(f.size>20*1024*1024){alert("20MB以下のファイルにしてください");return}const v={name:f.name,blob:f.slice(0,f.size,f.type||"audio/mp4")};await IDB.aput("snd_"+k,v).catch(()=>{});SND.set(k,v);renderSnd()});
@@ -675,7 +687,7 @@ $("suGo").onclick=()=>{
   $("hSeats").innerHTML=seatsHTML();
   show("host");$("hLobby").classList.remove("hide");$("hPlay").classList.add("hide");$("hFinal").classList.add("hide");
   $("hNames").innerHTML="";$("hCount").textContent="0";$("hQno").textContent="";
-  setCtrl([["第1問へ",()=>nextQ()]]);A.play("lobby");
+  setCtrl([["第1問へ",()=>nextQ()]]);if(SND.has("entry")){A.stop();SND.play("entry",0,true)}else A.play("lobby");
   connectHost();
 };
 const usable=u=>/^https?:\/\//.test(u)&&!/^https?:\/\/(localhost|127\.|\[::1\])/.test(u);
@@ -751,7 +763,7 @@ function ovHide(){$("ov").classList.add("hide");$("ov").innerHTML=""}
 function confetti(n=70){const o=$("ov");const cs=["#f6c744","#e5483d","#2f7de1","#26a65b","#fff8ec","#ff6b8b"];
   for(let i=0;i<n;i++){const c=document.createElement("i");c.className="cf";c.style.cssText=`left:${Math.random()*100}%;background:${cs[i%cs.length]};animation-delay:${Math.random()*1.2}s;animation-duration:${2.2+Math.random()*1.8}s;transform:rotate(${Math.random()*360}deg)`;o.appendChild(c)}}
 async function opening(){
-  G.ph="opening";G.skip=false;A.stop();push({round:G.round||1});
+  G.ph="opening";G.skip=false;A.stop();SND.stopAll();push({round:G.round||1});
   setCtrl([["演出をスキップ",()=>{G.skip=true},true]]);
   const rd=G.round||1;
   ovShow(rd>1?`<div class="beams"></div><div class="ovin"><p class="t2">続いては…</p><div class="t1">第${rd}ラウンド</div><p class="t2">${esc(G.set.title||"")}（${G.set.qs.length}問）</p></div>`:`<div class="beams"></div><div class="ovin"><p class="t2">さあ、はじまりました！</p><div class="t1">大忘年会<br>クイズ大会</div></div>`);
@@ -904,23 +916,29 @@ $("urlSet").onclick=()=>{const v=$("urlIn").value.trim().split("#")[0];if(!usabl
 $("hRankBtn").onclick=()=>G&&G.players&&G.players.size&&openLb();
 $("bgmBtn").onclick=()=>{A.init();$("bgmBtn").textContent=A.toggle()?"BGM オン":"BGM オフ"};
 async function finalG(){
-  G.ph="finalrev";G.skip=false;A.stop();push({});
+  G.ph="finalrev";G.skip=false;A.stop();SND.stopAll(true);push({});
   setCtrl([["発表をスキップ",()=>{if(G)G.skip=true},true]]);
-  const rk=ranked();const top=rk.slice(0,10);
-  const nm=p=>p.name+(p.human?"":"（CPU）");
+  const rk=ranked();const top=rk.slice(0,10);const N=rk.length;
+  const start=N<=10?N:Math.max(10,Math.ceil(N*3/4));
+  const nm=p=>p.name+(p.human?"":"（CPU）");const cust=SND.play("finale");const fx=n=>{if(!cust)A.sfx(n)};
   $("hPlay").classList.add("hide");const F=$("hFinal");
-  F.innerHTML=`<div class="box"><h2 style="margin-top:0">最終結果発表</h2><ol class="list" id="finList">${top.map((p,i)=>`<li data-r="${i}" style="opacity:.35"><span class="r">${i+1}</span><span class="nm">？？？</span><span class="t"></span></li>`).join("")}</ol></div><div id="finWin"></div>`;
+  F.innerHTML=`<div class="box"><h2 style="margin-top:0">最終結果発表</h2><p class="note" style="margin:0 0 8px">全${N}人のうち、${start}位から1位まで順番に発表します</p>
+    <div class="fincur" id="finCur"><span class="r">${start}</span><span class="nm">位から発表！</span></div>
+    <ol class="list finlist" id="finList"></ol></div><div id="finWin"></div>`;
   F.classList.remove("hide");
-  const fill=i=>{const li=F.querySelector(`li[data-r="${i}"]`);if(!li)return;const p=top[i];li.style.opacity="1";li.style.animation="pop .5s";li.querySelector(".nm").textContent=nm(p);li.querySelector(".t").textContent=`${p.score}点・${p.time.toFixed(1)}秒`};
-  A.sfx("roll");await sleep(1700);if(!G)return;
-  for(let i=top.length-1;i>=3;i--){fill(i);A.sfx("count");await sleep(1300);if(!G)return}
+  const fill=i=>{const p=rk[i];if(!p)return;const L=$("finList");if(!L)return;
+    const row=`<li data-r="${i}" class="${p.human?"me":""}" style="animation:pop .4s"><span class="r">${i+1}</span><span class="nm">${esc(nm(p))}</span><span class="t">${p.score}点・${p.time.toFixed(1)}秒</span></li>`;
+    L.insertAdjacentHTML("afterbegin",row);L.scrollTop=0;
+    const c=$("finCur");if(c){c.innerHTML=`<span class="r">${i+1}</span><span class="nm">${esc(nm(p))}</span><span class="t">${p.score}点</span>`;c.style.animation="none";void c.offsetWidth;c.style.animation="pop .35s"}};
+  fx("roll");await sleep(cust?1200:1700);if(!G)return;
+  for(let i=start-1;i>=3;i--){fill(i);const r=i+1;if(r<=10||r%5===0)fx("count");await sleep(r>30?220:r>10?550:1300);if(!G)return}
   const MED=["#f6c744","#d9dde3","#d08a4c"],LBL=["優勝","第2位","第3位"];
   for(let i=Math.min(2,top.length-1);i>=0;i--){
     const p=top[i];
     ovShow(`<div class="beams"></div><div class="ovin"><p class="t2">${i===0?"栄えある優勝は…":`第${i+1}位は…`}</p><div class="t1 cd pulse" style="color:${MED[i]}">${i+1}</div></div>`);
-    A.sfx("roll");await sleep(i===0?3000:2000);if(!G){ovHide();return}
+    fx("roll");await sleep(i===0?3000:2000);if(!G){ovHide();return}
     ovShow(`<div class="beams"></div><div class="ovin"><p class="t2" style="color:${MED[i]}">${LBL[i]}</p><div class="t1" style="color:${MED[i]}">${esc(nm(p))}</div><p class="t2">${p.score}点・正解タイム合計 ${p.time.toFixed(1)}秒</p></div>`);
-    if(i===0){confetti(120);A.sfx("fan")}else{confetti(40);A.sfx("ok")}
+    if(i===0){confetti(120);fx("fan")}else{confetti(40);fx("ok")}
     fill(i);await sleep(i===0?5500:3500);if(!G){ovHide();return}
   }
   ovHide();
@@ -928,7 +946,7 @@ async function finalG(){
     return `<div class="podc"><div class="podn">${esc(nm(p))}</div><div class="pods">${p.score}点</div><div class="podb" style="height:${h}px;background:${MED[i]}"><span>${i+1}</span></div></div>`};
   $("finWin").innerHTML=`<div class="box"><h2 style="margin-top:0;text-align:center">ベスト3</h2><div class="pod">${podCol(1)}${podCol(0)}${podCol(2)}</div></div>`;
   $("finWin").scrollIntoView({behavior:"smooth",block:"center"});
-  G.ph="final";G.skip=false;setTimeout(()=>G&&G.ph==="final"&&A.play("lobby"),1500);
+  G.ph="final";G.skip=false;if(!cust)setTimeout(()=>G&&G.ph==="final"&&A.play("lobby"),1500);
   setCtrl([["終了",()=>quitG(),true],["次の問題へ進む",()=>openNext()]]);
   push({top:top.map(p=>[p.name,p.score])});
 }
@@ -946,11 +964,11 @@ $("nxGo").onclick=()=>{const r=nxPool();if(!r||!G)return;const n=+$("nxNum").val
   if(n>0)pick=pick.slice(0,n);if(!pick.length)return;
   G.asked=G.asked||{};G.asked[id]=G.asked[id]||new Set();if(!r.rest.length)G.asked[id]=new Set();pick.forEach(q=>G.asked[id].add(q.id));
   G.set={...r.s0,qs:pick};G.setId=id;G.round=(G.round||1)+1;$("nextModal").classList.add("hide");replay($("nxKeep").checked)};
-function replay(keepScore){const keep=[...G.players.values()].filter(p=>p.human);G.players=new Map();G.seatN=0;keep.forEach(p=>{if(!keepScore){p.score=0;p.time=0}p.ans=null;p.seat=G.seatN++;G.players.set(p.key,p)});
+function replay(keepScore){SND.stopAll();const keep=[...G.players.values()].filter(p=>p.human);G.players=new Map();G.seatN=0;keep.forEach(p=>{if(!keepScore){p.score=0;p.time=0}p.ans=null;p.seat=G.seatN++;G.players.set(p.key,p)});
   G.ph="lobby";G.qi=-1;G.cur=null;G.cpuAdded=false;G.gid=uid();G.rk=null;G.imgSent=new Set();$("hFinal").classList.add("hide");$("hLobby").classList.remove("hide");renderNames();$("hQno").textContent=`第${G.round||1}ラウンド：${G.set.title||""}（${G.set.qs.length}問）`;
   if((G.round||1)>1){$("hLobby").classList.add("hide");push({round:G.round});opening();return}
-  setCtrl([["第1問へ",()=>nextQ()]]);A.play("lobby");push({round:G.round||1})}
-function quitG(){if(!G)return;A.stop();clearInterval(G.typer);clearTimeout(G.rt);cancelAnimationFrame(G.timerRaf);
+  setCtrl([["第1問へ",()=>nextQ()]]);if(SND.has("entry")){A.stop();SND.play("entry",0,true)}else A.play("lobby");push({round:G.round||1})}
+function quitG(){if(!G)return;A.stop();SND.stopAll(true);clearInterval(G.typer);clearTimeout(G.rt);cancelAnimationFrame(G.timerRaf);
   G.ph="end";G.cur=null;push({});const g=G;
   setTimeout(()=>{if(!g.mq)return;const P2=(t)=>{try{g.mq.publish(g.T+t,"",{qos:1,retain:true})}catch(e){}};P2("/st");(g.imgSent||new Set()).forEach(id=>P2("/img/"+id));g.players.forEach(p=>{if(p.human)P2("/me/"+p.key)});setTimeout(()=>{try{g.mq.end()}catch(e){}},1500)},600);
   G=null;show("home");loadSets()}
