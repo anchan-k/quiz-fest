@@ -324,6 +324,7 @@ body.hfit #hPlay>.qcard.qwimg .qvid{max-height:36vh;max-width:46vw}
 .rules .btn.wide{align-self:center;min-width:260px;font-size:clamp(18px,2vw,26px)}
 @media(max-width:760px){.rgrid{grid-template-columns:minmax(0,1fr)}}
 .ov .readyov .t1{font-size:clamp(40px,8vw,110px)}.ov .readyov .t2{font-size:clamp(16px,2.4vw,32px);color:#fff;opacity:.95}
+.bklist{max-height:60vh;overflow:auto;padding-left:0;list-style:none}.bklist li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 4px;border-bottom:1px solid #ffffff22}.bklist li .btn{flex:none}
 </style>
 </head>
 <body>
@@ -332,7 +333,7 @@ body.hfit #hPlay>.qcard.qwimg .qvid{max-height:36vh;max-width:46vw}
 <section id="home">
   <h1>大忘年会クイズ大会</h1>
   <p class="msg" id="homeMsg"></p>
-  <div class="row"><button class="btn" id="newSet">＋ 問題セットを作る</button><span class="btn ghost file">セットを読み込む<input type="file" id="impFile" accept="application/json,.json"></span></div>
+  <div class="row"><button class="btn" id="newSet">＋ 問題セットを作る</button><span class="btn ghost file">セットを読み込む<input type="file" id="impFile" accept="application/json,.json"></span><button class="btn ghost" id="bkOpen">🗂 バックアップから復元</button></div>
   <div class="box gen" style="margin-top:14px">
     <b>✨ テーマから問題を自動生成（10問）</b>
     <div class="row" style="margin-top:8px"><input type="text" id="genTheme" maxlength="40" style="flex:1;min-width:180px" placeholder="例：日本の城、昭和の流行、会社の忘年会あるある"><button class="btn" id="genGo">10問つくる</button></div>
@@ -426,7 +427,7 @@ body.hfit #hPlay>.qcard.qwimg .qvid{max-height:36vh;max-width:46vw}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.34</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.35</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -438,6 +439,9 @@ body.hfit #hPlay>.qcard.qwimg .qvid{max-height:36vh;max-width:46vw}
   <p class="note" id="nxInfo" style="margin:4px 0 0"></p>
   <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="nxKeep" style="width:22px;height:22px"> 得点を引き継ぐ（チェックなしなら0点から）</label>
   <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn ghost" id="nxCancel">やめる</button><button class="btn" id="nxGo">このセットで始める</button></div></div></div>
+<div class="modal hide" id="bkBox"><div><h2 style="margin-top:0">バックアップから復元</h2>
+  <p class="note" style="margin:0 0 8px">問題セットを保存・削除するたびに、別の場所へ自動でコピーを残しています（1日1回の自動バックアップも）。復元しても今あるセットは消えません。</p>
+  <ol class="list bklist" id="bkList"></ol><button class="btn wide" id="bkClose">閉じる</button></div></div>
 <div class="rules hide" id="rulesBox" role="dialog" aria-labelledby="rulesTtl"><div class="rulesin">
   <h2 id="rulesTtl">回答者のみなさんへ　ルール説明</h2>
   <div class="rgrid">
@@ -639,6 +643,27 @@ const isOk=(c,a)=>Array.isArray(a)?Array.isArray(c)&&c.length===a.length&&c.ever
 const isPerm=c=>Array.isArray(c)&&c.length===4&&[0,1,2,3].every(i=>c.includes(i));
 const fmtOrd=c=>Array.isArray(c)?c.map(i=>i+1).join(" → "):String(c+1);
 const ciOf=q=>[0,1,2,3].map(i=>Array.isArray(q.ci)&&isImg(q.ci[i])?q.ci[i]:null);
+/* ===== 自動バックアップ（別のデータベースに保存。問題を消してもここから戻せる） ===== */
+const BK={db:null,
+ open(){if(this.db)return Promise.resolve(this.db);return new Promise(r=>{try{const q=indexedDB.open("quizfest_backup",1);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains("snaps")){const st=d.createObjectStore("snaps",{keyPath:"k",autoIncrement:true});st.createIndex("setId","setId")}};
+   q.onsuccess=()=>{this.db=q.result;this.db.onversionchange=()=>{try{this.db.close()}catch(e){}this.db=null};r(this.db)};q.onerror=()=>r(null);q.onblocked=()=>r(null)}catch(e){r(null)}})},
+ async all(){const d=await this.open();if(!d)return[];return new Promise(r=>{try{const q=d.transaction("snaps").objectStore("snaps").getAll();q.onsuccess=()=>r(q.result||[]);q.onerror=()=>r([])}catch(e){r([])}})},
+ async snap(set,why){if(!set||!set.id||set.sample)return;const d=await this.open();if(!d)return;
+   try{await new Promise((ok,ng)=>{const t=d.transaction("snaps","readwrite");t.objectStore("snaps").add({setId:set.id,title:set.title||"無題のセット",n:(set.qs||[]).length,why,at:Date.now(),data:set});t.oncomplete=ok;t.onerror=()=>ng(t.error);t.onabort=()=>ng(t.error)})}catch(e){return}
+   /* 1つのセットにつき直近15件まで残す（削除の記録は必ず残す） */
+   const L=(await this.all()).filter(x=>x.setId===set.id&&x.why!=="削除").sort((a,b)=>b.at-a.at).slice((set.qs||[]).some(q=>q&&q.qv)?3:15);
+   if(L.length){try{const t=d.transaction("snaps","readwrite");L.forEach(x=>t.objectStore("snaps").delete(x.k))}catch(e){}}},
+ async daily(sets){const all=await this.all();const last=new Map();all.forEach(x=>{if(!last.has(x.setId)||last.get(x.setId)<x.at)last.set(x.setId,x.at)});
+   for(const s of sets){if(!last.has(s.id)||Date.now()-last.get(s.id)>20*3600e3)await this.snap(s,"自動")}}};
+async function bkShow(){const all=(await BK.all()).sort((a,b)=>b.at-a.at);const cur=new Set(SETS.map(s=>s.id));
+  const fmt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`};
+  $("bkList").innerHTML=all.length?all.map(x=>`<li><div><b>${esc(x.title)}</b>（${esc(x.n)}問）<br><span class="note">${fmt(x.at)}・${x.why==="削除"?"🗑 削除する直前":x.why==="保存"?"保存したとき":"自動バックアップ"}${cur.has(x.setId)?"":"・今の一覧にはありません"}</span></div><button class="btn ghost" data-bk="${x.k}">復元</button></li>`).join(""):`<li>まだバックアップはありません。問題を保存すると自動でここに残ります。</li>`;
+  $("bkBox").classList.remove("hide")}
+$("bkList").onclick=async e=>{const b=e.target.closest("[data-bk]");if(!b)return;const x=(await BK.all()).find(y=>String(y.k)===b.dataset.bk);if(!x)return;
+  const exists=SETS.some(s=>s.id===x.setId);const data={...x.data,updatedAt:Date.now()};
+  if(exists){data.id=uid();data.title=(x.data.title||"無題のセット")+"（復元）"}
+  await IDB.put(data).catch(()=>{});$("bkBox").classList.add("hide");$("homeMsg").textContent=exists?`「${data.title}」として復元しました（元のセットはそのまま残っています）`:`「${data.title}」を復元しました`;loadSets()};
+$("bkOpen").onclick=bkShow;$("bkClose").onclick=()=>$("bkBox").classList.add("hide");
 const practiceSet=()=>({id:"practice-"+uid(),title:"練習問題（3問）",practice:true,updatedAt:Date.now(),qs:[
   {...blankQ(),q:"練習1：日本の首都はどこ？",c:["東京","大阪","京都","名古屋"],a:0},
   {...blankQ(),q:"練習2：信号機で「止まれ」を表す色は？",c:["赤","青","黄","白"],a:0},
@@ -646,7 +671,7 @@ const practiceSet=()=>({id:"practice-"+uid(),title:"練習問題（3問）",prac
 async function addPractice(){const s=practiceSet();await IDB.put(s).catch(()=>{});LS.set("qf_prac","1");SETS=await IDB.all().catch(()=>SETS.concat([s]));renderSets()}
 async function loadSets(){SETS=await IDB.all().catch(()=>[]);
   if(IDB.db&&!LS.get("qf_prac","")&&!SETS.some(x=>x.practice)){try{await addPractice()}catch(e){}}
-  renderSets();
+  renderSets();if(IDB.db)BK.daily(SETS).catch(()=>{});
   const dr=getDraft(),box=$("draftBox");if(box)box.remove();
   if(dr&&Array.isArray(dr.qs)&&dr.qs.length){const saved=SETS.find(x=>x.id===dr.id);if(!saved||(saved.updatedAt||0)<dr.at){
     const el=document.createElement("div");el.id="draftBox";el.className="box";el.style.marginTop="12px";
@@ -666,7 +691,7 @@ $("sets").onclick=async e=>{
   if(b.dataset.act==="play"&&(s.qs||[]).length)openSetup(s);
   if(b.dataset.act==="edit")openEditor(s.sample?{...s,id:uid(),title:"サンプル問題（コピー）",sample:false}:cloneSet(s));
   if(b.dataset.act==="exp"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({quizfest:1,...s})],{type:"application/json"}));a.download=(s.title||"quiz").replace(/[\\/:*?"<>|]/g,"_")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-  if(b.dataset.act==="del"){if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="本当に削除";return}await IDB.del(id);loadSets()}
+  if(b.dataset.act==="del"){if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="本当に削除";return}const ds=SETS.find(x=>x.id===id);if(ds)await BK.snap(ds,"削除");await IDB.del(id);$("homeMsg").textContent="削除しました（「🗂 バックアップから復元」でいつでも戻せます）";loadSets()}
 };
 $("impFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   try{const d=JSON.parse(await f.text());if(!Array.isArray(d.qs))throw 0;
@@ -768,7 +793,7 @@ function imgSlot(q,k,label){const src=isImg(q[k])?q[k]:"";const busy=AUTO.busy.h
 const VURL=new WeakMap();const vurl=b=>{if(!(b instanceof Blob))return "";let u=VURL.get(b);if(!u){u=URL.createObjectURL(b);VURL.set(b,u)}return u};
 function vidSlot(q){const v=q.qv instanceof Blob?q.qv:null;
   return `<div class="imgslot vidslot"><b>問題の動画（出題者の画面で再生）</b>${v?`<video src="${vurl(v)}" controls playsinline preload="metadata"></video><span class="note">${esc(q.qvn||"動画")}（${(v.size/1048576).toFixed(1)}MB）</span>`:`<span class="note">未設定</span>`}
-   <p class="note" style="margin:2px 0">回答受付（4択の表示）と同時に再生が始まり、10秒間流れます。動画が流れている間は出題中のBGMは鳴りません。回答者のスマホには動画は送られず、「出題者の画面に注目」と表示されます。</p>
+   <p class="note" style="margin:2px 0">回答受付（4択の表示）と同時に再生が始まり、シンキングタイムの間（通常10秒・ボーナス問題15秒・最終問題20秒）流れます。動画が流れている間は出題中のBGMは鳴りません。回答者のスマホには動画は送られず、「出題者の画面に注目」と表示されます。</p>
    <div class="row"><span class="btn ghost file">${v?"🎬 変更":"🎬 動画を選ぶ"}<input type="file" accept="video/*" data-vup="1"></span>${v?`<button class="btn danger" data-rmv="1">外す</button>`:""}</div></div>`}
 function chSlot(q,i){const src=ciOf(q)[i];const busy=AUTO.busy.has(q.id+":"+i);
   return `<div class="chslot">${src?`<img src="${src}" alt="選択肢${i+1}の画像">`:`<span class="ph">${busy?"生成中…":"画像なし"}</span>`}
@@ -822,7 +847,7 @@ $("edSave").onclick=async()=>{
   if(bad>=0){$("edMsg").textContent=`第${bad+1}問の問題文か選択肢が空です`;$("edList").children[bad].scrollIntoView({behavior:"smooth"});return}
   const data={id:editing.id,...(editing.practice?{practice:true}:{}),title:editing.title.trim()||"無題のセット",qs:editing.qs.map(q=>({id:q.id,q:q.q.trim(),c:q.c.map(c=>c.trim()),a:q.a,lim:q.lim||10,qi:q.qi||null,ai:q.ai||null,ci:ciOf(q),qk:(q.qk||"").trim(),ak:(q.ak||"").trim(),type:isOrd(q)?"order":"choice",...(q.qv instanceof Blob?{qv:q.qv,qvn:q.qvn||""}:{})})),updatedAt:Date.now()};
   $("edSave").disabled=true;$("edMsg").textContent="保存中…";
-  try{await IDB.put(data);if(!IDB.db)throw new Error("mem");edSaved=edSnap();try{localStorage.removeItem("qf_draft")}catch(e){}$("edMsg").textContent="保存しました"}catch(e){$("edMsg").textContent=String(e&&e.message)==="mem"?"この画面では一時的にしか保存できていません。画面上部の注意を見てください":"保存できませんでした（容量不足の可能性があります）"}
+  try{await IDB.put(data);if(!IDB.db)throw new Error("mem");BK.snap(data,"保存").catch(()=>{});edSaved=edSnap();try{localStorage.removeItem("qf_draft")}catch(e){}$("edMsg").textContent="保存しました"}catch(e){$("edMsg").textContent=String(e&&e.message)==="mem"?"この画面では一時的にしか保存できていません。画面上部の注意を見てください":"保存できませんでした（容量不足の可能性があります）"}
   $("edSave").disabled=false};
 
 /* ===== 出題者：ゲーム進行 ===== */
@@ -995,7 +1020,7 @@ function openQ(){
   const slot=G.cur.kind==="final"?"final":G.cur.kind==="bonus"?"bonus":"normal";
   if(G.cur.qv){A.stop();G.snd=null;A.sfx("open");const vd=$("hQvid");G.vidOn=true;vd.muted=!A.on;try{vd.currentTime=0}catch(e){}
     const pr=vd.play();if(pr&&pr.catch)pr.catch(()=>{vd.muted=true;vd.play().catch(()=>{})});
-    clearTimeout(G.vidT);G.vidT=setTimeout(()=>{try{vd.pause()}catch(e){}if(G)G.vidOn=false},10000)}
+    clearTimeout(G.vidT);G.vidT=setTimeout(()=>{try{vd.pause()}catch(e){}if(G)G.vidOn=false},(G.cur.lim||10)*1000)}
   else if(SND.has(slot)){A.stop();SND.play(slot,G.cur.lim);G.snd=slot}else{G.snd=null;A.sfx("open");setTimeout(()=>G&&G.ph==="open"&&A.play("think"),300)}
   const q=G.cur;
   G.players.forEach(p=>{if(p.human)return;p.cpu=null;if(Math.random()<.03)return;const pc=Math.max(.12,Math.min(.97,p.skill+rnd(-.12,.08)));
