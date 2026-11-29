@@ -305,6 +305,24 @@ body.hfit #hPlay>.qcard.qwimg .qvid{max-height:36vh;max-width:46vw}
 .pad .ch.pick{outline:5px solid #ff1e3c;outline-offset:2px;box-shadow:0 0 0 9px #ff1e3c55,0 6px 18px #0006;opacity:1!important;z-index:1}
 .pad .ch.pick::before{content:"あなたの回答";position:absolute;top:5px;left:5px;background:#ff1e3c;color:#fff;font:800 12px/1 "M PLUS Rounded 1c",sans-serif;padding:4px 8px;border-radius:9px;z-index:2}
 .pad .ch.pick.dim{filter:none}
+.pad.ordpad .ch.pick::before{display:none}
+.rules{position:fixed;inset:0;z-index:12;background:radial-gradient(ellipse at top,#6a0f22,#2a0a10 70%);display:grid;place-items:center;padding:2vh 2vw;overflow:auto}
+.rulesin{width:min(1400px,100%);max-height:100%;display:flex;flex-direction:column;gap:1.6vh}
+.rules h2{margin:0;text-align:center;color:var(--gold);font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:clamp(24px,3.6vw,48px)}
+.rgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.6vh 1.4vw}
+.rgrid section{background:#fffaf0;color:#2a0a10;border-radius:18px;padding:1.6vh 1.4vw;border-bottom:6px solid var(--gold);box-shadow:0 6px 20px #0006}
+.rgrid h3{margin:0 0 .8vh;display:flex;align-items:center;gap:10px;font-size:clamp(18px,2.2vw,30px)}
+.rgrid h3 i{display:inline-grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;background:#d81b3c;color:#fff;font:400 .8em "Dela Gothic One";font-style:normal;flex:none}
+.rgrid p{margin:.4vh 0;font-size:clamp(15px,1.7vw,24px);line-height:1.5}
+.rgrid p b{color:#b3122f}
+.rgrid .rs{font-size:clamp(13px,1.35vw,19px);opacity:.8}
+.rgrid .big1{font-size:clamp(20px,2.4vw,34px)}
+.rdemo{display:flex;gap:10px;margin:.4vh 0 .8vh}
+.rdemo span{position:relative;display:grid;place-items:center;width:clamp(40px,4.4vw,64px);height:clamp(40px,4.4vw,64px);border-radius:12px;background:#fff;border:3px solid var(--k);color:var(--k);font:400 clamp(18px,2vw,28px) "Dela Gothic One"}
+.rdemo span.on{outline:4px solid #ff1e3c;outline-offset:2px}
+.rdemo em{position:absolute;top:-10px;right:-10px;width:24px;height:24px;border-radius:50%;background:#ff1e3c;color:#fff;font:800 14px/24px "M PLUS Rounded 1c",sans-serif;font-style:normal;text-align:center}
+.rules .btn.wide{align-self:center;min-width:260px;font-size:clamp(18px,2vw,26px)}
+@media(max-width:760px){.rgrid{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -407,7 +425,7 @@ body.hfit #hPlay>.qcard.qwimg .qvid{max-height:36vh;max-width:46vw}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.31</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.32</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -419,6 +437,22 @@ body.hfit #hPlay>.qcard.qwimg .qvid{max-height:36vh;max-width:46vw}
   <p class="note" id="nxInfo" style="margin:4px 0 0"></p>
   <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="nxKeep" style="width:22px;height:22px"> 得点を引き継ぐ（チェックなしなら0点から）</label>
   <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn ghost" id="nxCancel">やめる</button><button class="btn" id="nxGo">このセットで始める</button></div></div></div>
+<div class="rules hide" id="rulesBox" role="dialog" aria-labelledby="rulesTtl"><div class="rulesin">
+  <h2 id="rulesTtl">回答者のみなさんへ　ルール説明</h2>
+  <div class="rgrid">
+   <section><h3><i>1</i>4択問題の答え方</h3>
+    <div class="rdemo"><span style="--k:#e53935">1</span><span style="--k:#1e88e5" class="on">2</span><span style="--k:#43a047">3</span><span style="--k:#f9a825">4</span></div>
+    <p>問題が出たら、スマホに出る<b>4つのボタン</b>から正解だと思うものを<b>1回タップ</b>。</p><p class="rs">押したら変更できません。<b>早く正解するほど有利</b>です。</p></section>
+   <section><h3><i>2</i>並べ替え問題の答え方</h3>
+    <div class="rdemo"><span style="--k:#43a047" class="on">3<em>1</em></span><span style="--k:#e53935" class="on">1<em>2</em></span><span style="--k:#f9a825">4</span><span style="--k:#1e88e5">2</span></div>
+    <p>4つを<b>1番目から順番にタップ</b>。4つ目を押すと回答完了です。</p><p class="rs">押し間違えたら、4つ押す前なら「やり直す」で最初から。</p></section>
+   <section><h3><i>3</i>順位の決まり方</h3>
+    <p><b>正解の得点が多い人</b>が上位。</p><p>同じ得点なら、<b>正解した問題の回答タイムの合計が短い人</b>が上位です。</p><p class="rs" id="rulesMult">ボーナス問題は得点2倍、最終問題は得点3倍のチャンス！</p></section>
+   <section><h3><i>4</i>スタートしたら</h3>
+    <p class="big1">📱 <b>自分のスマホだけ</b>見ればOK！</p><p class="rs">問題・選択肢・残り時間・正解・自分の順位は、ぜんぶスマホに出ます。<br>（動画の問題のときだけ、前の画面に注目）</p></section>
+  </div>
+  <button class="btn wide" id="rulesBack">戻る</button>
+</div></div>
 <div class="modal hide" id="modal"><div><h2 style="margin-top:0">現在の順位</h2><ol class="list" id="lbList"></ol><button class="btn wide" id="lbClose">閉じる</button></div></div>
 
 <script>
@@ -580,6 +614,10 @@ document.addEventListener("pointerdown",()=>{if(Object.keys(SND.blob).length)A.i
 
 const seatsHTML=()=>Array.from({length:200},(_,i)=>`<div class="seat" data-i="${i}"></div>`).join("");
 const lbRows=arr=>arr.map(r=>`<li><span class="r">${r.r}</span><span>${esc(r.name)}</span><span class="t">${r.s}点・${r.time.toFixed(1)}秒</span></li>`).join("");
+function rulesShow(){if(!G)return;const m=[];if(G.bonus)m.push("ボーナス問題は得点2倍");if(G.final3)m.push("最終問題は得点3倍");$("rulesMult").textContent=m.length?m.join("、")+"のチャンス！":"";$("rulesMult").classList.toggle("hide",!m.length);
+  $("rulesBox").classList.remove("hide");A.sfx("tap")}
+function rulesHide(){$("rulesBox").classList.add("hide")}
+$("rulesBack").onclick=rulesHide;
 $("lbClose").onclick=()=>{$("modal").classList.add("hide");if(G&&G.lbRun){G.lbRun=0;G.skip=true;ovHide();
   if(G.lb&&G.lb.k==="mid"&&!G.lb.done){const top=ranked().slice(0,G.lb.n);for(let i=G.lb.shown-1;i>=0;i--){const p=top[i];G.lb.rows.unshift([i+1,p.name+(p.human?"":"（CPU）"),p.score,+p.time.toFixed(1)])}G.lb.shown=0;G.lb.done=true;G.lbShown=true;push({})}}};
 {const sync=()=>{const on=!$("host").classList.contains("hide")&&!$("hPlay").classList.contains("hide");document.body.classList.toggle("hfit",on);$("hPlay").classList.toggle("rev",!$("hReveal").classList.contains("hide"))};
@@ -799,7 +837,7 @@ $("suGo").onclick=()=>{
   $("hSeats").innerHTML=seatsHTML();
   show("host");$("hLobby").classList.remove("hide");$("hPlay").classList.add("hide");$("hFinal").classList.add("hide");
   $("hNames").innerHTML="";$("hCount").textContent="0";$("hQno").textContent="";
-  setCtrl([["第1問へ",()=>nextQ()]]);if(SND.has("entry")){A.stop();SND.play("entry",0,true)}else A.play("lobby");
+  setCtrl([["第1問へ",()=>{rulesHide();nextQ()}],["回答者ルール説明",()=>rulesShow()]]);if(SND.has("entry")){A.stop();SND.play("entry",0,true)}else A.play("lobby");
   connectHost();
 };
 const usable=u=>/^https?:\/\//.test(u)&&!/^https?:\/\/(localhost|127\.|\[::1\])/.test(u);
@@ -1111,7 +1149,7 @@ $("nxGo").onclick=()=>{const r=nxPool();if(!r||!G)return;const n=+$("nxNum").val
 function replay(keepScore){SND.stopAll();if(G){G.lb=null;clearTimeout(G.autoT)}const keep=[...G.players.values()].filter(p=>p.human);G.players=new Map();G.seatN=0;keep.forEach(p=>{if(!keepScore){p.score=0;p.time=0}p.ans=null;p.seat=G.seatN++;G.players.set(p.key,p)});
   G.ph="lobby";G.qi=-1;G.cur=null;G.cpuAdded=false;G.gid=uid();G.rk=null;G.imgSent=new Set();$("hFinal").classList.add("hide");$("hLobby").classList.remove("hide");renderNames();$("hQno").textContent=`第${G.round||1}ラウンド：${G.set.title||""}（${G.set.qs.length}問）`;
   if((G.round||1)>1){$("hLobby").classList.add("hide");push({round:G.round});opening();return}
-  setCtrl([["第1問へ",()=>nextQ()]]);if(SND.has("entry")){A.stop();SND.play("entry",0,true)}else A.play("lobby");push({round:G.round||1})}
+  setCtrl([["第1問へ",()=>{rulesHide();nextQ()}],["回答者ルール説明",()=>rulesShow()]]);if(SND.has("entry")){A.stop();SND.play("entry",0,true)}else A.play("lobby");push({round:G.round||1})}
 function quitG(){if(!G)return;A.stop();SND.stopAll(true);clearInterval(G.typer);clearTimeout(G.rt);cancelAnimationFrame(G.timerRaf);
   G.ph="end";G.cur=null;push({});const g=G;
   setTimeout(()=>{if(!g.mq)return;const P2=(t)=>{try{g.mq.publish(g.T+t,"",{qos:1,retain:true})}catch(e){}};P2("/st");(g.imgSent||new Set()).forEach(id=>P2("/img/"+id));g.players.forEach(p=>{if(p.human)P2("/me/"+p.key)});setTimeout(()=>{try{g.mq.end()}catch(e){}},1500)},600);
@@ -1245,7 +1283,7 @@ function pRender(){
      <div class="box"><p style="margin:0;font-weight:800">トップ10</p><ol class="list">${top.map((t,i)=>`<li><span class="r">${i+1}</span><span>${esc(t[0])}</span><span class="t">${esc(t[1])}点</span></li>`).join("")}</ol></div>`;return}
   if(!q)return;
   const a=P.my[q.id];const cnts=!isOrd(q)&&Array.isArray(d.counts)&&(d.ph==="closed"||d.ph==="reveal"||d.ph==="drum")?d.counts:null;
-  const pad=(enabled,mark)=>`<div class="pad">${q.ch.map((c,i)=>`<button class="ch ${a&&a.c===i?"pick":""} ${mark?mark(i):""}" style="--k:${COLORS[i]}" data-i="${i}" ${enabled?"":"disabled"}><span class="n">${i+1}</span>${q.cimg&&q.cimg[i]&&P.imgs.get(q.cimg[i])?`<img class="chimg" src="${P.imgs.get(q.cimg[i])}" alt="">`:""}<span>${esc(c)}</span>${cnts?`<b class="pcnt">${esc(cnts[i])}人</b>`:""}</button>`).join("")}</div>`;
+  const pad=(enabled,mark)=>`<div class="pad${isOrd(q)?" ordpad":""}">${q.ch.map((c,i)=>`<button class="ch ${a&&a.c===i?"pick":""} ${mark?mark(i):""}" style="--k:${COLORS[i]}" data-i="${i}" ${enabled?"":"disabled"}><span class="n">${i+1}</span>${q.cimg&&q.cimg[i]&&P.imgs.get(q.cimg[i])?`<img class="chimg" src="${P.imgs.get(q.cimg[i])}" alt="">`:""}<span>${esc(c)}</span>${cnts?`<b class="pcnt">${esc(cnts[i])}人</b>`:""}</button>`).join("")}</div>`;
   if(d.ph==="read"){
     if(P.typedQ!==q.id){P.typedQ=q.id;let lag=pLag(d);if(!(lag>0&&lag<3000))lag=0;P.typedStart=performance.now()-lag;P.typedN=0}
     B.innerHTML=head.replace(`<div class="qtext" style="font-size:20px">${esc(q.text)}</div>`,`<div class="qtext" style="font-size:20px" id="pQt"></div>`)+`<p class="mid pulse">問題を読み上げ中…</p>`;
