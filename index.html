@@ -262,6 +262,7 @@ body.pfit #pBody .mult{font-size:12px;margin-top:2px}
 .sndrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid #ffffff22}
 .sndst{font-size:13px;opacity:.8}.sndst.ok{color:#7ee2a8;opacity:1}
 #sndBox summary{list-style-position:inside}
+#warnBar{position:sticky;top:0;z-index:20;background:#ffe08a;color:#3a1a00;font-weight:800;padding:10px 14px;line-height:1.5;text-align:center;box-shadow:0 2px 8px #0006}
 </style>
 </head>
 <body>
@@ -347,7 +348,7 @@ body.pfit #pBody .mult{font-size:12px;margin-top:2px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.17</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.18</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -451,8 +452,12 @@ const TR={
 
 
 /* ===== 保存（このブラウザのIndexedDB） ===== */
+function warnBar(t){let b=document.getElementById("warnBar");if(!t){if(b)b.remove();return}if(!b){b=document.createElement("div");b.id="warnBar";b.setAttribute("role","alert");document.body.prepend(b)}b.textContent=t}
 const IDB={db:null,mem:new Map(),
- open(){return new Promise(r=>{try{const q=indexedDB.open("quizfest",2);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains("sets"))d.createObjectStore("sets",{keyPath:"id"});if(!d.objectStoreNames.contains("audio"))d.createObjectStore("audio")};q.onsuccess=()=>{this.db=q.result;r()};q.onerror=()=>r()}catch(e){r()}})},
+ open(){return new Promise(r=>{try{const q=indexedDB.open("quizfest",2);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains("sets"))d.createObjectStore("sets",{keyPath:"id"});if(!d.objectStoreNames.contains("audio"))d.createObjectStore("audio")};
+  q.onblocked=()=>warnBar("古いバージョンの「大忘年会クイズ大会」が別のタブで開いているため、保存した問題を読み込めません。ほかのタブのクイズ画面を閉じると自動で読み込みます（問題は消えていません）。");
+  q.onsuccess=()=>{this.db=q.result;warnBar("");this.db.onversionchange=()=>{try{this.db.close()}catch(e){}this.db=null;warnBar("アプリが新しいバージョンに更新されました。このページを再読み込みしてください（保存した問題は消えません）。")};r()};
+  q.onerror=()=>{warnBar("このブラウザでは問題を保存できません（プライベートモードやアプリ内ブラウザの可能性）。作った問題はページを閉じると消えるので、Safari や Chrome で開くか「書き出し」で保存してください。");r()}}catch(e){warnBar("このブラウザでは問題を保存できません。");r()}})},
  tx(mode,fn){return new Promise((res,rej)=>{const t=this.db.transaction("sets",mode);const st=t.objectStore("sets");const q=fn(st);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})},
  async all(){if(!this.db)return [...this.mem.values()];return await this.tx("readonly",s=>s.getAll())||[]},
  async put(v){if(!this.db){this.mem.set(v.id,v);return}await this.tx("readwrite",s=>s.put(v))},
@@ -494,7 +499,14 @@ const isOk=(c,a)=>Array.isArray(a)?Array.isArray(c)&&c.length===a.length&&c.ever
 const isPerm=c=>Array.isArray(c)&&c.length===4&&[0,1,2,3].every(i=>c.includes(i));
 const fmtOrd=c=>Array.isArray(c)?c.map(i=>i+1).join(" → "):String(c+1);
 const ciOf=q=>[0,1,2,3].map(i=>Array.isArray(q.ci)&&isImg(q.ci[i])?q.ci[i]:null);
-async function loadSets(){SETS=await IDB.all().catch(()=>[]);renderSets()}
+async function loadSets(){SETS=await IDB.all().catch(()=>[]);renderSets();
+  const dr=getDraft(),box=$("draftBox");if(box)box.remove();
+  if(dr&&Array.isArray(dr.qs)&&dr.qs.length){const saved=SETS.find(x=>x.id===dr.id);if(!saved||(saved.updatedAt||0)<dr.at){
+    const el=document.createElement("div");el.id="draftBox";el.className="box";el.style.marginTop="12px";
+    el.innerHTML=`<b>保存されていない編集内容があります</b><p class="note" style="margin:4px 0 8px">「${esc(dr.title||"無題のセット")}」${dr.qs.length}問（${new Date(dr.at).toLocaleString("ja-JP")}）${dr.noimg?"・画像は容量の都合で残っていません":""}</p><div class="row"><button class="btn" id="draftOpen">編集画面で開く</button><button class="btn ghost" id="draftDrop">捨てる</button></div>`;
+    $("sets").before(el);
+    $("draftOpen").onclick=()=>openEditor(saved?JSON.parse(JSON.stringify(saved)):{id:dr.id,title:dr.title,qs:dr.qs.map(q=>({...blankQ(),...q}))},true);
+    $("draftDrop").onclick=()=>{if(confirm("この下書きを捨てますか？元に戻せません。")){try{localStorage.removeItem("qf_draft")}catch(e){}el.remove()}}}}}
 function renderSets(){
   const all=[...SETS.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)),sampleSet()];
   $("sets").innerHTML=all.map(s=>`<div class="set" data-id="${esc(s.id)}"><h3>${esc(s.title||"無題のセット")}</h3><p>${(s.qs||[]).length}問${s.sample?"・編集するとコピーが作られます":""}</p>
@@ -584,7 +596,17 @@ async function autoGen(q,t){
   AUTO.busy.delete(key);if(editing&&editing.qs.includes(q))renderEditor()}
 
 /* ===== エディタ ===== */
-function openEditor(s){editing=s;$("edTitle").value=s.title||"";$("edMsg").textContent="";renderEditor();show("editor")}
+const edSnap=()=>{try{return JSON.stringify({t:editing.title||"",qs:editing.qs.map(({_auto,...q})=>q)})}catch(e){return ""}};
+let edSaved="",edTimer=0;
+function draftSave(){if(!editing||$("editor").classList.contains("hide"))return;const cur=edSnap();if(cur===edSaved){try{localStorage.removeItem("qf_draft")}catch(e){}return}
+  const d={id:editing.id,title:editing.title||"",qs:editing.qs.map(({_auto,...q})=>q),at:Date.now()};
+  try{localStorage.setItem("qf_draft",JSON.stringify(d))}catch(e){try{localStorage.setItem("qf_draft",JSON.stringify({...d,qs:d.qs.map(q=>({...q,qi:null,ai:null,ci:[null,null,null,null]})),noimg:true}))}catch(e2){}}}
+function getDraft(){try{return JSON.parse(localStorage.getItem("qf_draft")||"null")}catch(e){return null}}
+function openEditor(s,force){const dr=getDraft();let restored=false;
+  if(dr&&dr.id===s.id&&Array.isArray(dr.qs)&&dr.qs.length&&(force||confirm(`保存されていない編集内容が残っています（${new Date(dr.at).toLocaleString("ja-JP")}・${dr.qs.length}問）。復元しますか？\n「キャンセル」を押すと、保存済みの内容を開きます。`))){s={...s,title:dr.title,qs:dr.qs.map(q=>({...blankQ(),...q}))};restored=true}
+  editing=s;$("edTitle").value=s.title||"";$("edMsg").textContent=restored?"下書きを復元しました。「保存する」を押すと保存されます":"";renderEditor();show("editor");edSaved=restored?"":edSnap();
+  clearInterval(edTimer);edTimer=setInterval(draftSave,2000)}
+window.addEventListener("beforeunload",e=>{if(editing&&!$("editor").classList.contains("hide")&&edSnap()!==edSaved){draftSave();e.preventDefault();e.returnValue=""}});
 function imgSlot(q,k,label){const src=isImg(q[k])?q[k]:"";const busy=AUTO.busy.has(q.id+":"+k);const kk=k==="qi"?"qk":"ak";
   return `<div class="imgslot"><b>${label}</b>${src?`<img src="${src}" alt="">`:`<span class="note">${busy?"生成中…":"未設定"}</span>`}
    <input type="text" class="kw" data-kw="${kk}" maxlength="40" value="${esc(q[kk]||"")}" placeholder="${k==="qi"?"自動生成のキーワード（空欄なら問題文）":"自動生成のキーワード（空欄なら正解の選択肢）"}" aria-label="${label}の自動生成キーワード">
@@ -630,13 +652,13 @@ $("edList").addEventListener("change",async e=>{const k=e.target.dataset.up;if(!
   try{const d=await toDataURL(e.target.files[0],k.startsWith("ci")?600:1200);const q=editing.qs[n];if(k.startsWith("ci")){q.ci=ciOf(q);q.ci[+k[2]]=d;if(q._auto)q._auto[+k[2]]=0}else{q[k]=d;if(q._auto)q._auto[k]=0}$("edMsg").textContent="画像を追加しました（保存を忘れずに）";renderEditor()}
   catch(err){$("edMsg").textContent="この画像は読み込めませんでした"}});
 $("edAdd").onclick=()=>{editing.qs.push(blankQ());renderEditor();$("edList").lastElementChild.scrollIntoView({behavior:"smooth"})};
-$("edBack").onclick=()=>{show("home");loadSets()};
+$("edBack").onclick=()=>{if(editing&&edSnap()!==edSaved&&!confirm("保存していない変更があります。保存せずに戻りますか？\n（下書きは残るので、次に「編集」を開いたときに復元できます）"))return;draftSave();clearInterval(edTimer);show("home");loadSets()};
 $("edSave").onclick=async()=>{
   const bad=editing.qs.findIndex(q=>!q.q.trim()||q.c.some(c=>!c.trim()));
   if(bad>=0){$("edMsg").textContent=`第${bad+1}問の問題文か選択肢が空です`;$("edList").children[bad].scrollIntoView({behavior:"smooth"});return}
   const data={id:editing.id,title:editing.title.trim()||"無題のセット",qs:editing.qs.map(q=>({id:q.id,q:q.q.trim(),c:q.c.map(c=>c.trim()),a:q.a,lim:q.lim||10,qi:q.qi||null,ai:q.ai||null,ci:ciOf(q),qk:(q.qk||"").trim(),ak:(q.ak||"").trim(),type:isOrd(q)?"order":"choice"})),updatedAt:Date.now()};
   $("edSave").disabled=true;$("edMsg").textContent="保存中…";
-  try{await IDB.put(data);$("edMsg").textContent="保存しました"}catch(e){$("edMsg").textContent="保存できませんでした（容量不足の可能性があります）"}
+  try{await IDB.put(data);if(!IDB.db)throw new Error("mem");edSaved=edSnap();try{localStorage.removeItem("qf_draft")}catch(e){}$("edMsg").textContent="保存しました"}catch(e){$("edMsg").textContent=String(e&&e.message)==="mem"?"この画面では一時的にしか保存できていません。画面上部の注意を見てください":"保存できませんでした（容量不足の可能性があります）"}
   $("edSave").disabled=false};
 
 /* ===== 出題者：ゲーム進行 ===== */
@@ -1030,6 +1052,7 @@ function pAnswer(i){
 /* ===== 起動 ===== */
 (async()=>{
   const jc=joinCode();if(jc){startPlayer(jc.c,jc.b);return}
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   await IDB.open();loadSets();SND.load().then(renderSnd).catch(()=>renderSnd());
   if(location.protocol==="file:")$("homeMsg").textContent="いまはパソコン内のファイルとして開いています。問題作りとCPU対戦はできますが、スマホから参加してもらうにはネット上に置いたURLで開いてください。";
 })();
