@@ -397,7 +397,7 @@ body.pfit #pBody>.box .ptop3{font-size:13px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.26</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.27</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -968,7 +968,10 @@ function orderStep(){
   G.players.forEach(p=>{const s=seats[p.seat];const okSoFar=p.ans&&Array.isArray(p.ans.c)&&p.ans.c.slice(0,k+1).every((v,i)=>v===q.a[i]);if(okSoFar)alive++;else if(s&&p.ans){s.classList.remove("on");s.classList.add("ng")}});
   $("hStage").textContent=k<3?`${k+1}番目まで正解 ${alive}人`:`全部正解 ${alive}人`;
   A.sfx("pikon");
-  if(G.rev<4){setCtrl([[`${G.rev+1}番目を発表`,()=>orderStep()]]);push({rev:G.rev,oans:q.a.slice(0,G.rev)})}
+  if(G.rev<4){const qid=q.id;
+    if(G.rev>=2){setCtrl([]);clearTimeout(G.autoT);G.autoT=setTimeout(()=>{if(G&&G.ph==="orev"&&G.cur&&G.cur.id===qid)orderStep()},1800)}
+    else setCtrl([[`${G.rev+1}番目を発表`,()=>orderStep()]]);
+    push({rev:G.rev,oans:q.a.slice(0,G.rev)})}
   else{setCtrl([]);push({rev:4,oans:q.a.slice()});setTimeout(()=>{if(!G||G.ph!=="orev")return;G.ph="closed";revealQ(true)},1400)}
 }
 function revealQ(fast0){
