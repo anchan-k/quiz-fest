@@ -357,7 +357,7 @@ body.pfit #pBody .mult{font-size:12px;margin-top:2px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.21</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.22</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -491,16 +491,29 @@ const IDB={db:null,mem:new Map(),
 /* ===== 自分で用意した音（この端末だけに保存） ===== */
 const SND={on:(()=>{try{return localStorage.getItem("qf_snd_on")!=="0"}catch(e){return true}})(),
   slots:[["entry","エントリー曲","参加受付中（QRコードを表示している間）にくり返し流れます"],["normal","通常問題の出題音","シンキングタイム中に流れます（通常問題）"],["bonus","ボーナス問題の音","シンキングタイム15秒で流れます"],["final","最終問題の音","シンキングタイム20秒で流れます"],["reveal","正解発表の音","正解発表のときに流れます"],["finale","最終結果発表の曲","最終結果を発表している間に流れます"]],
-  el:{},info:{},cur:null,
-  async load(){for(const [k] of this.slots){const v=await IDB.aget("snd_"+k).catch(()=>null);this.set(k,v)}},
-  set(k,v){const old=this.el[k];if(old){try{old.pause()}catch(e){}URL.revokeObjectURL(old.src)}delete this.el[k];delete this.info[k];
-    if(v&&v.blob){const a=new Audio(URL.createObjectURL(v.blob));a.preload="auto";this.el[k]=a;this.info[k]={name:v.name||"音声ファイル"}}},
+  el:{},blob:{},buf:{},dec:{},info:{},cur:null,act:[],
+  async load(){for(const [k] of this.slots){const v=await IDB.aget("snd_"+k).catch(()=>null);this.set(k,v)}this.prep()},
+  set(k,v){const old=this.el[k];if(old){try{old.pause()}catch(e){}URL.revokeObjectURL(old.src)}delete this.el[k];delete this.info[k];delete this.blob[k];delete this.buf[k];delete this.dec[k];
+    if(v&&v.blob){const a=new Audio(URL.createObjectURL(v.blob));a.preload="auto";a.setAttribute("playsinline","");this.el[k]=a;this.blob[k]=v.blob;this.info[k]={name:v.name||"音声ファイル"};this.prep()}},
+  /* 音声はWebAudioに読み込んでから鳴らす（スマホ・タブレットで画面タップ以外のタイミングでも確実に鳴らすため） */
+  prep(){const c=A.ctx;if(!c)return;for(const k in this.blob){if(this.buf[k]||this.dec[k])continue;const b=this.blob[k];
+    this.dec[k]=b.arrayBuffer().then(ab=>new Promise((ok,ng)=>{const r=c.decodeAudioData(ab,ok,ng);if(r&&r.then)r.then(ok,ng)})).then(buf=>{if(this.blob[k]===b)this.buf[k]=buf}).catch(e=>{console.warn("decode",k,e)})}},
   has(k){return this.on&&!!this.el[k]},
   setOn(v){this.on=!!v;try{localStorage.setItem("qf_snd_on",v?"1":"0")}catch(e){}if(!v)this.stopAll(true);syncSndUI()},
-  play(k,lim,loop){const a=this.el[k];if(!a||!this.on)return false;this.stopAll(true);a.loop=!!loop||!!(lim&&a.duration&&lim>a.duration+.2);a.volume=A.on?1:0;try{a.currentTime=0}catch(e){}const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{});this.cur=a;return true},
-  stopAll(now){Object.values(this.el).forEach(a=>{if(a.paused)return;if(now){a.pause();return}let v=a.volume;const f=setInterval(()=>{v-=.1;if(v<=0){clearInterval(f);a.pause();a.volume=A.on?1:0}else a.volume=v},40)});this.cur=null},
-  mute(on){Object.values(this.el).forEach(a=>a.volume=on?1:0)},
-  duck(v){const a=this.cur;if(!a||!A.on)return;const from=a.volume,st=performance.now();const f=()=>{const k=Math.min(1,(performance.now()-st)/400);a.volume=from+(v-from)*k;if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}};
+  playing(){return this.act.length>0},
+  play(k,lim,loop,onEnd){if(!this.on||!this.el[k])return false;this.stopAll(true);A.init();const c=A.ctx,buf=this.buf[k];
+    if(c&&buf){const src=c.createBufferSource(),g=c.createGain();src.buffer=buf;src.loop=!!loop||!!(lim&&lim>buf.duration+.2);g.gain.value=A.on?1:0;src.connect(g).connect(c.destination);
+      const h={src,g,stop(){try{src.stop()}catch(e){}}};src.onended=()=>{this.act=this.act.filter(x=>x!==h);if(this.cur===h)this.cur=null;onEnd&&onEnd()};src.start();this.act.push(h);this.cur=h;return true}
+    const a=this.el[k];a.loop=!!loop||!!(lim&&a.duration&&lim>a.duration+.2);a.volume=A.on?1:0;try{a.currentTime=0}catch(e){}
+    const h={a,g:null,stop(){a.pause()}};a.onended=()=>{this.act=this.act.filter(x=>x!==h);if(this.cur===h)this.cur=null;onEnd&&onEnd()};
+    const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{this.act=this.act.filter(x=>x!==h);warnBar("用意した音源を再生できませんでした。画面を一度タップしてから進めてください。")});this.act.push(h);this.cur=h;this.prep();return true},
+  vol(h,v,ms){if(h.g){const c=A.ctx,t=c.currentTime;h.g.gain.cancelScheduledValues(t);h.g.gain.setValueAtTime(h.g.gain.value,t);h.g.gain.linearRampToValueAtTime(v,t+ms/1000)}
+    else{const a=h.a,from=a.volume,st=performance.now();const f=()=>{const k=Math.min(1,(performance.now()-st)/Math.max(1,ms));try{a.volume=from+(v-from)*k}catch(e){}if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}},
+  stopAll(now){const L=this.act;this.act=[];this.cur=null;L.forEach(h=>{if(h.src)h.src.onended=null;else h.a.onended=null;if(now){h.stop();return}this.vol(h,0,400);setTimeout(()=>h.stop(),450)})},
+  mute(on){this.act.forEach(h=>this.vol(h,on?1:0,30))},
+  duck(v){const h=this.cur;if(!h||!A.on)return;this.vol(h,v,400)}};
+{const _ai=A.init.bind(A);A.init=function(){_ai();SND.prep()}}
+document.addEventListener("pointerdown",()=>{if(Object.keys(SND.blob).length)A.init()},true);
 
 const seatsHTML=()=>Array.from({length:200},(_,i)=>`<div class="seat" data-i="${i}"></div>`).join("");
 const lbRows=arr=>arr.map(r=>`<li><span class="r">${r.r}</span><span>${esc(r.name)}</span><span class="t">${r.s}点・${r.time.toFixed(1)}秒</span></li>`).join("");
@@ -557,7 +570,8 @@ function renderSnd(){syncSndUI();$("sndList").innerHTML=SND.slots.map(([k,label,
 $("sndList").addEventListener("change",async e=>{const k=e.target.dataset.snd;if(!k||!e.target.files[0])return;const f=e.target.files[0];
   if(f.size>20*1024*1024){alert("20MB以下のファイルにしてください");return}const v={name:f.name,blob:f.slice(0,f.size,f.type||"audio/mp4")};await IDB.aput("snd_"+k,v).catch(()=>{});SND.set(k,v);renderSnd()});
 $("sndList").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
-  if(b.dataset.sndplay){const k=b.dataset.sndplay,a=SND.el[k];if(!a)return;if(!a.paused){SND.stopAll(true);b.textContent="▶ 試聴";return}A.init();SND.play(k);b.textContent="■ 停止";a.onended=()=>{b.textContent="▶ 試聴"}}
+  if(b.dataset.sndplay){const k=b.dataset.sndplay;if(!SND.el[k])return;if(b.textContent.includes("停止")){SND.stopAll(true);b.textContent="▶ 試聴";return}
+    document.querySelectorAll("[data-sndplay]").forEach(x=>x.textContent="▶ 試聴");A.init();SND.play(k,0,false,()=>{b.textContent="▶ 試聴"});b.textContent="■ 停止"}
   if(b.dataset.snddel){const k=b.dataset.snddel;await IDB.adel("snd_"+k).catch(()=>{});SND.set(k,null);renderSnd()}});
 async function aiQuiz(theme,withOrd){
   const nOrd=withOrd?2:0,nCh=10-nOrd;
@@ -732,8 +746,9 @@ async function connectHost(){
 }
 function sendMe(pl){if(!pl||!pl.human)return;const st=G.lastSt||{};
   const hr=(st.ph==="reveal"&&G.qi>=G.set.qs.length-1)||st.ph==="finalrev";
+  const fi=st.ph==="finalrev"&&G.finRk?G.finRk.get(pl.key):undefined,fr=fi!==undefined&&fi>=G.finShown;
   const sr=!!G.lbShown&&st.ph==="reveal";
-  pub("/me/"+pl.key,{gid:G.gid,seq:G.seq,hr,sr,s:pl.score,t:+pl.time.toFixed(2),r:(!hr||sr)&&G.rk&&(st.ph==="reveal"||st.ph==="final")?G.rk.get(pl.key)||null:null,a:pl.ans?pl.ans.c:null,q:G.cur?G.cur.id:null},true)}
+  pub("/me/"+pl.key,{gid:G.gid,seq:G.seq,hr,sr,fr,s:pl.score,t:+pl.time.toFixed(2),r:fr?fi+1:(!hr||sr)&&G.rk&&(st.ph==="reveal"||st.ph==="final")?G.rk.get(pl.key)||null:null,a:pl.ans?pl.ans.c:null,q:G.cur?G.cur.id:null},true)}
 function onMsg(d){
   if(!d||typeof d!=="object"||typeof d.key!=="string"||!/^[a-z0-9]{6,20}$/.test(d.key))return;
   if(d.type==="hello"&&typeof d.name==="string"){
@@ -931,7 +946,7 @@ $("bgmBtn").onclick=()=>{A.init();$("bgmBtn").textContent=A.toggle()?"BGM オン
 async function finalG(){
   G.ph="finalrev";G.skip=false;A.stop();SND.stopAll(true);push({});
   setCtrl([["発表をスキップ",()=>{if(G)G.skip=true},true]]);
-  const rk=ranked();const top=rk.slice(0,10);const N=rk.length;
+  const rk=ranked();const top=rk.slice(0,10);const N=rk.length;G.finRk=new Map(rk.map((p,i)=>[p.key,i]));G.finShown=Infinity;
   const start=N<=10?N:Math.max(10,Math.ceil(N*3/4));
   const nm=p=>p.name+(p.human?"":"（CPU）");const cust=SND.play("finale");const fx=n=>{if(!cust)A.sfx(n)};
   $("hPlay").classList.add("hide");const F=$("hFinal");
@@ -939,7 +954,7 @@ async function finalG(){
     <div class="fincur" id="finCur"><span class="r">${start}</span><span class="nm">位から発表！</span></div>
     <ol class="list finlist" id="finList"></ol></div><div id="finWin"></div>`;
   F.classList.remove("hide");
-  const fill=i=>{const p=rk[i];if(!p)return;const L=$("finList");if(!L)return;
+  const fill=i=>{const p=rk[i];if(!p)return;G.finShown=Math.min(G.finShown,i);if(p.human)sendMe(p);const L=$("finList");if(!L)return;
     const row=`<li data-r="${i}" class="${p.human?"me":""}" style="animation:pop .4s"><span class="r">${i+1}</span><span class="nm">${esc(nm(p))}</span><span class="t">${p.score}点・${p.time.toFixed(1)}秒</span></li>`;
     L.insertAdjacentHTML("afterbegin",row);L.scrollTop=0;
     const c=$("finCur");if(c){c.innerHTML=`<span class="r">${i+1}</span><span class="nm">${esc(nm(p))}</span><span class="t">${p.score}点</span>`;c.style.animation="none";void c.offsetWidth;c.style.animation="pop .35s"}};
@@ -1033,7 +1048,7 @@ function pOnData(d){
 function pRender(){
   const d=P.st,B=$("pBody");
   const M=P.me&&d&&P.me.gid===d.gid?P.me:null;
-  if(M){$("pScore").textContent=M.s;const showR=d&&M.r&&((d.ph==="final"&&!M.hr)||(d.ph==="reveal"&&M.sr));$("pRank").textContent=showR?M.r:"？？";$("pRank").parentElement.classList.toggle("rkon",!!showR)}else $("pRank").textContent="？？";
+  if(M){$("pScore").textContent=M.s;const showR=d&&M.r&&((d.ph==="final"&&!M.hr)||(d.ph==="reveal"&&M.sr)||(d.ph==="finalrev"&&M.fr));$("pRank").textContent=showR?M.r:"？？";$("pRank").parentElement.classList.toggle("rkon",!!showR)}else $("pRank").textContent="？？";
   document.body.classList.toggle("pfit",!!d&&["read","open","closing","closed","drum","orev","reveal"].includes(d.ph));
   if(!d){B.innerHTML=`<div class="box"><p class="mid pulse">出題者の画面とつながるのを待っています…</p></div>`;return}
   const q=d.q,img=q&&q.img?P.imgs.get(q.img)||"":"";
@@ -1043,7 +1058,9 @@ function pRender(){
   if(d.ph==="intro"){const m=+d.mult||1;
     B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">${d.last?"泣いても笑っても":d.bonus?"チャンス到来！":"QUESTION"}</p><p class="big" style="animation:pop .6s;${d.bonus?"font-size:clamp(30px,10vw,56px);white-space:nowrap":""}">${d.last?"最終問題":d.bonus?"ボーナス問題":"第"+esc(d.intro)+"問"}</p>
      ${m>1?`<div class="multbox"><b>正解すると得点${m}倍！</b><br>正解したときの回答タイムも${m}倍で加算されます。<br>順位に大きく響くので、速く正確に！</div>`:`<p class="note">ボタンの準備を！</p>`}</div>`;return}
-  if(d.ph==="finalrev"){B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">最終結果発表中！</p><p class="big pulse" style="font-size:clamp(34px,9vw,52px)">あなたの順位は…</p><p class="note">出題者の画面に注目！ 1位の発表のあとに表示されます</p></div>`;return}
+  if(d.ph==="finalrev"&&M&&M.fr&&M.r){const r=M.r,md=r===1?"#f6c744":r===2?"#d9dde3":r===3?"#d08a4c":"";
+    B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">${r===1?"優勝おめでとう！":r<=3?"おめでとう！":"最終結果"}</p><p style="margin:6px 0 0">あなたの最終順位は</p><p class="big" style="animation:pop .6s;${md?`color:${md}`:""}">${esc(r)}<span style="font-size:.4em">位</span></p><p style="margin:0">${esc(M.s)}点・正解タイム合計 ${esc(M.t)}秒</p><p class="note">出題者の画面では発表が続いています</p></div>`;return}
+  if(d.ph==="finalrev"){B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">最終結果発表中！</p><p class="big pulse" style="font-size:clamp(34px,9vw,52px)">あなたの順位は…</p><p class="note">出題者の画面に注目！ あなたの順位が発表されると、ここにも表示されます</p></div>`;return}
   if(d.ph==="end"){B.innerHTML=`<div class="box"><p class="mid">ゲームは終了しました</p></div>`;return}
   if(d.ph==="final"){const me=M||{s:0,t:0,r:null};const top=Array.isArray(d.top)?d.top:[];
     B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">あなたの最終順位</p><p class="big">${esc(me.r??"-")}<span style="font-size:.4em">位</span></p><p style="margin:0">${esc(me.s)}点・正解タイム合計 ${esc(me.t)}秒</p></div>
