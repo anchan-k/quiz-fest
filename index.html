@@ -357,7 +357,7 @@ body.pfit #pBody .mult{font-size:12px;margin-top:2px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.20</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.21</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -409,6 +409,7 @@ const A={ctx:null,on:true,iv:0,bus:null,step:0,next:0,tr:null,
  hat(t,dest,v=.12){this.noise(t,.04,v,7000,dest)},
  tom(t,f,dest,v=.5){const c=this.ctx;const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(f*1.6,t);o.frequency.exponentialRampToValueAtTime(f,t+.08);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(g).connect(dest||this.mg);o.start(t);o.stop(t+.4)},
  crash(t,d,v,dest){this.noise(t,d,v,4500,dest);this.noise(t,d*.6,v*.6,9000,dest)},
+ bells(t){[96,100,103,108].forEach((x,i)=>{this.tone(this.mf(x),t+i*.07,1.2,"sine",.09);this.tone(this.mf(x)*2.01,t+i*.07,.6,"sine",.03)})},
  clap(t,d,v){const c=this.ctx;for(let i=0;i<Math.round(d*55);i++){const x=t+Math.random()*d,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=this.nb;f.type="bandpass";f.frequency.value=900+Math.random()*1800;f.Q.value=1.2;const vv=v*(.4+Math.random()*.6)*Math.min(1,(t+d-x)/(d*.5));g.gain.setValueAtTime(vv,x);g.gain.exponentialRampToValueAtTime(.0008,x+.05);s.connect(f).connect(g).connect(this.mg);s.start(x,Math.random()*.8);s.stop(x+.07)}},
  brass(ns,t,d,v,dest){ns.forEach(n=>{this.tone(this.mf(n),t,d,"sawtooth",v,dest,2400);this.tone(this.mf(n)*1.004,t,d,"sawtooth",v*.6,dest,2400)})},
  play(name){this.init();if(!this.ctx)return;this.stop();this.tr=TR[name];this.bus=this.ctx.createGain();this.bus.gain.value=.55;this.bus.connect(this.mg);this.step=0;this.next=this.ctx.currentTime+.06;
@@ -430,6 +431,17 @@ const A={ctx:null,on:true,iv:0,bus:null,step:0,next:0,tr:null,
     [84,88,91,96].forEach((x,i)=>{this.tone(this.mf(x),t+.6+i*.11,.5,"triangle",.1);this.tone(this.mf(x+12),t+.6+i*.11,.3,"sine",.05)});
     this.kick(t+.6,this.mg);this.crash(t+.6,1.2,.2);this.brass([65,69,72,77],t+1.05,.14,.06,this.mg);this.brass([67,71,74,79],t+1.22,.14,.06,this.mg);
     this.kick(t+1.4,this.mg);this.crash(t+1.4,1.8,.3);this.brass([72,76,79,84],t+1.4,1.3,.07,this.mg);this.tone(this.mf(96),t+1.4,1.2,"square",.06);this.clap(t+1.4,1.6,.16)}
+  if(n==="prize3"){this.kick(t,this.mg);this.crash(t,1.6,.28);this.brass([67,71,74],t,.18,.06,this.mg);this.brass([72,76,79,84],t+.22,1.4,.065,this.mg);this.kick(t+.22,this.mg);
+    [88,91,96].forEach((x,i)=>this.tone(this.mf(x),t+.22+i*.08,1,"triangle",.08));this.bells(t+.25);this.clap(t+.3,2.2,.2)}
+  if(n==="prize2"){[0,.16,.32].forEach((d,i)=>{this.kick(t+d,this.mg);this.brass([[67,71,74],[69,72,76],[71,74,77]][i],t+d,.14,.06,this.mg)});
+    this.kick(t+.5,this.mg);this.crash(t+.5,2,.32);this.brass([72,76,79,84],t+.5,1.8,.07,this.mg);this.tone(this.mf(96),t+.5,1.6,"square",.05);
+    for(let i=0;i<10;i++)this.tone(this.mf(84+((i*5)%17)),t+.55+i*.06,.4,"triangle",.07);this.bells(t+.55);this.clap(t+.5,2.8,.24)}
+  if(n==="win1"){const C=[[60,64,67],[60,64,67],[60,64,67],[65,69,72],[67,71,74],[72,76,79,84]],D=[.13,.13,.13,.42,.28,2.4];let x=t;
+    C.forEach((ch,i)=>{this.brass(ch,x,D[i]+.12,.065,this.mg);this.brass(ch.map(m=>m+12),x,D[i]+.12,.03,this.mg);this.kick(x,this.mg);if(i>=3)this.tom(x,110,this.mg,.5);x+=D[i]});
+    const top=t+1.09;this.crash(top,2.8,.38);this.crash(top+.02,2.2,.2);this.tone(this.mf(96),top,2.2,"square",.06);this.tone(this.mf(100),top,2.2,"triangle",.06);
+    for(let i=0;i<24;i++)this.tone(this.mf(84+((i*7)%24)),top+.05+i*.05,.35,"triangle",.06);
+    [0,.5,1].forEach(d=>this.bells(top+d));this.clap(top-.1,4,.3);
+    for(let i=0;i<6;i++)this.noise(top+.2+i*.45,.25,.06,2500)}
   if(n==="buzz"){this.tone(220,t,.55,"square",.09,null,1200);this.tone(233,t,.55,"square",.07,null,1200)}
   if(n==="ok"){this.tone(m(88),t,.35,"square",.14);this.tone(m(84),t+.22,.6,"square",.14);[72,76,79,84].forEach((x,i)=>this.tone(m(x),t+.5+i*.07,.5,"triangle",.12))}
   if(n==="ng"){this.tone(110,t,.7,"sawtooth",.12,null,900);this.tone(116,t,.7,"sawtooth",.1,null,900)}
@@ -487,7 +499,8 @@ const SND={on:(()=>{try{return localStorage.getItem("qf_snd_on")!=="0"}catch(e){
   setOn(v){this.on=!!v;try{localStorage.setItem("qf_snd_on",v?"1":"0")}catch(e){}if(!v)this.stopAll(true);syncSndUI()},
   play(k,lim,loop){const a=this.el[k];if(!a||!this.on)return false;this.stopAll(true);a.loop=!!loop||!!(lim&&a.duration&&lim>a.duration+.2);a.volume=A.on?1:0;try{a.currentTime=0}catch(e){}const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{});this.cur=a;return true},
   stopAll(now){Object.values(this.el).forEach(a=>{if(a.paused)return;if(now){a.pause();return}let v=a.volume;const f=setInterval(()=>{v-=.1;if(v<=0){clearInterval(f);a.pause();a.volume=A.on?1:0}else a.volume=v},40)});this.cur=null},
-  mute(on){Object.values(this.el).forEach(a=>a.volume=on?1:0)}};
+  mute(on){Object.values(this.el).forEach(a=>a.volume=on?1:0)},
+  duck(v){const a=this.cur;if(!a||!A.on)return;const from=a.volume,st=performance.now();const f=()=>{const k=Math.min(1,(performance.now()-st)/400);a.volume=from+(v-from)*k;if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}};
 
 const seatsHTML=()=>Array.from({length:200},(_,i)=>`<div class="seat" data-i="${i}"></div>`).join("");
 const lbRows=arr=>arr.map(r=>`<li><span class="r">${r.r}</span><span>${esc(r.name)}</span><span class="t">${r.s}点・${r.time.toFixed(1)}秒</span></li>`).join("");
@@ -936,12 +949,12 @@ async function finalG(){
   for(let i=Math.min(2,top.length-1);i>=0;i--){
     const p=top[i];
     ovShow(`<div class="beams"></div><div class="ovin"><p class="t2">${i===0?"栄えある優勝は…":`第${i+1}位は…`}</p><div class="t1 cd pulse" style="color:${MED[i]}">${i+1}</div></div>`);
-    fx("roll");await sleep(i===0?3000:2000);if(!G){ovHide();return}
+    if(cust)SND.duck(.25);A.sfx("roll");await sleep(i===0?3000:2000);if(!G){ovHide();return}
     ovShow(`<div class="beams"></div><div class="ovin"><p class="t2" style="color:${MED[i]}">${LBL[i]}</p><div class="t1" style="color:${MED[i]}">${esc(nm(p))}</div><p class="t2">${p.score}点・正解タイム合計 ${p.time.toFixed(1)}秒</p></div>`);
-    if(i===0){confetti(120);fx("fan")}else{confetti(40);fx("ok")}
+    if(i===0){confetti(160);A.sfx("win1")}else{confetti(i===1?70:45);A.sfx(i===1?"prize2":"prize3")}
     fill(i);await sleep(i===0?5500:3500);if(!G){ovHide();return}
   }
-  ovHide();
+  ovHide();if(cust)SND.duck(1);
   const podCol=i=>{const p=top[i];if(!p)return `<div></div>`;const h=[200,150,110][i];
     return `<div class="podc"><div class="podn">${esc(nm(p))}</div><div class="pods">${p.score}点</div><div class="podb" style="height:${h}px;background:${MED[i]}"><span>${i+1}</span></div></div>`};
   $("finWin").innerHTML=`<div class="box"><h2 style="margin-top:0;text-align:center">ベスト3</h2><div class="pod">${podCol(1)}${podCol(0)}${podCol(2)}</div></div>`;
