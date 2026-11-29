@@ -263,6 +263,7 @@ body.pfit #pBody .mult{font-size:12px;margin-top:2px}
 .sndst{font-size:13px;opacity:.8}.sndst.ok{color:#7ee2a8;opacity:1}
 #sndBox summary{list-style-position:inside}
 #warnBar{position:sticky;top:0;z-index:20;background:#ffe08a;color:#3a1a00;font-weight:800;padding:10px 14px;line-height:1.5;text-align:center;box-shadow:0 2px 8px #0006}
+.rkon{animation:pop .5s}.rkon b{color:#ffe066!important;text-shadow:0 0 10px #ffd84d}
 </style>
 </head>
 <body>
@@ -348,7 +349,7 @@ body.pfit #pBody .mult{font-size:12px;margin-top:2px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.18</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.19</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -706,7 +707,8 @@ async function connectHost(){
 }
 function sendMe(pl){if(!pl||!pl.human)return;const st=G.lastSt||{};
   const hr=(st.ph==="reveal"&&G.qi>=G.set.qs.length-1)||st.ph==="finalrev";
-  pub("/me/"+pl.key,{gid:G.gid,seq:G.seq,hr,s:pl.score,t:+pl.time.toFixed(2),r:!hr&&G.rk&&(st.ph==="reveal"||st.ph==="final")?G.rk.get(pl.key)||null:null,a:pl.ans?pl.ans.c:null,q:G.cur?G.cur.id:null},true)}
+  const sr=!!G.lbShown&&st.ph==="reveal";
+  pub("/me/"+pl.key,{gid:G.gid,seq:G.seq,hr,sr,s:pl.score,t:+pl.time.toFixed(2),r:(!hr||sr)&&G.rk&&(st.ph==="reveal"||st.ph==="final")?G.rk.get(pl.key)||null:null,a:pl.ans?pl.ans.c:null,q:G.cur?G.cur.id:null},true)}
 function onMsg(d){
   if(!d||typeof d!=="object"||typeof d.key!=="string"||!/^[a-z0-9]{6,20}$/.test(d.key))return;
   if(d.type==="hello"&&typeof d.name==="string"){
@@ -776,7 +778,7 @@ async function opening(){
     ovShow(`<div class="beams"></div><div class="ovin"><div class="t1">スタート！</div></div>`);A.sfx("go");await sleep(900)}
   ovHide();if(!G)return;G.skip=false;G.ph="ready";nextQ();
 }
-function nextQ(){SND.stopAll();
+function nextQ(){SND.stopAll();G.lbShown=false;
   if(G.ph==="lobby"){opening();return}
   G.qi++;const last=G.qi===G.set.qs.length-1;const bon=isBonus(G.qi);
   G.ph="intro";G.skip=false;A.stop();setCtrl([]);$("hReveal").classList.add("hide");
@@ -895,7 +897,7 @@ async function midLb(){
   const alive=()=>G&&G.lbRun===run;
   const fill=i=>{const li=$("lbList").querySelector(`li[data-r="${i}"]`);if(!li)return;const p=top[i];li.style.opacity="1";li.style.animation="pop .4s";li.querySelector(".nm").textContent=nm(p);li.querySelector(".t").textContent=`${p.score}点・${p.time.toFixed(1)}秒`;li.scrollIntoView({block:"nearest"})};
   A.sfx("roll");await sleep(850);if(!alive())return;
-  for(let i=top.length-1;i>=0;i--){fill(i);A.sfx(i===0?"ok":"count");await sleep(650);if(!alive())return}
+  for(let i=top.length-1;i>=0;i--){fill(i);A.sfx(i===0?"ok":"count");if(i===0&&G.ph==="reveal"){G.lbShown=true;push({})}await sleep(650);if(!alive())return}
   G.lbRun=0;G.skip=false
 }
 $("urlSet").onclick=()=>{const v=$("urlIn").value.trim().split("#")[0];if(!usable(v)||/\s/.test(v)){$("urlIn").focus();return}LS.set("joinBase",v);G&&showCode()};
@@ -1000,7 +1002,7 @@ function pOnData(d){
 function pRender(){
   const d=P.st,B=$("pBody");
   const M=P.me&&d&&P.me.gid===d.gid?P.me:null;
-  if(M){$("pScore").textContent=M.s;$("pRank").textContent=d&&d.ph==="final"&&M.r&&!M.hr?M.r:"？？"}else $("pRank").textContent="？？";
+  if(M){$("pScore").textContent=M.s;const showR=d&&M.r&&((d.ph==="final"&&!M.hr)||(d.ph==="reveal"&&M.sr));$("pRank").textContent=showR?M.r:"？？";$("pRank").parentElement.classList.toggle("rkon",!!showR)}else $("pRank").textContent="？？";
   document.body.classList.toggle("pfit",!!d&&["read","open","closing","closed","drum","orev","reveal"].includes(d.ph));
   if(!d){B.innerHTML=`<div class="box"><p class="mid pulse">出題者の画面とつながるのを待っています…</p></div>`;return}
   const q=d.q,img=q&&q.img?P.imgs.get(q.img)||"":"";
