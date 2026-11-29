@@ -285,6 +285,16 @@ body.pfit #pBody .mult{font-size:12px;margin-top:2px}
 .olane.big .oslot small{font-size:13px}
 .plb .finlist{max-height:none}
 body.pfit #pBody>.box .ptop3{font-size:13px}
+.namerow{display:flex;gap:8px;align-items:stretch}.namerow input{flex:1;min-width:0}.namerow .btn{flex:none;white-space:nowrap;padding:0 12px;font-size:15px}
+.facerow{display:flex;gap:10px;align-items:center;margin:8px 0 2px;font-size:13px;line-height:1.4}.facerow img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);flex:none}
+.cam{position:fixed;inset:0;z-index:20;background:#000c;display:grid;place-items:center;padding:16px}
+.cambox{width:min(100%,420px);background:#3b0712;border:2px solid var(--gold);border-radius:18px;padding:14px;text-align:center}
+.camview{position:relative;width:100%;aspect-ratio:1;border-radius:14px;overflow:hidden;background:#000;margin:0 auto 8px}
+.camview video,.camview img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.camview video{transform:scaleX(-1)}
+.camguide{position:absolute;inset:12%;border:3px dashed #ffffffaa;border-radius:50%;pointer-events:none}
+.cambox .row{justify-content:center;gap:10px}.cambox .btn{min-width:120px}
+.ovface{display:block;width:clamp(120px,22vh,240px);height:clamp(120px,22vh,240px);margin:8px auto;border-radius:50%;object-fit:cover;border:6px solid #f6c744;box-shadow:0 0 40px #f6c74488;animation:pop .6s}
+.podf{width:clamp(56px,9vw,96px);height:clamp(56px,9vw,96px);border-radius:50%;object-fit:cover;border:4px solid #f6c744}
 </style>
 </head>
 <body>
@@ -365,9 +375,19 @@ body.pfit #pBody>.box .ptop3{font-size:13px}
   <div id="pJoin">
     <h1>大忘年会クイズ大会</h1>
     <div class="box"><p style="margin:0 0 8px">参加コード <b class="big" id="pCode" style="color:var(--gold);font-size:24px"></b></p>
-      <label for="pName">あなたの名前（ひな壇に表示）</label><input type="text" id="pName" maxlength="10" placeholder="例：クイズ太郎">
+      <label for="pName">あなたの名前（ひな壇に表示）</label>
+      <div class="namerow"><input type="text" id="pName" maxlength="10" placeholder="例：クイズ太郎"><button class="btn ghost" id="pCamBtn" type="button">📷 写真を撮る</button></div>
+      <div class="facerow hide" id="pFaceRow"><img id="pFaceImg" alt="登録した顔写真"><span>顔写真を登録しました。<br>最終結果でトップ3に入ると、名前と一緒に表示されます。</span></div>
       <button class="btn wide" id="pGo">参加する</button><p class="msg" id="pMsg"></p></div>
   </div>
+  <div class="cam hide" id="pCam"><div class="cambox">
+    <p style="margin:0 0 8px;font-weight:800" id="pCamTtl">顔写真を撮影</p>
+    <div class="camview"><video id="pCamV" playsinline muted autoplay></video><img id="pCamShot" class="hide" alt="撮影した写真"><i class="camguide"></i></div>
+    <p class="msg" id="pCamMsg"></p>
+    <div class="row" id="pCamA"><button class="btn ghost" id="pCamCancel" type="button">やめる</button><button class="btn" id="pCamSnap" type="button">📸 撮影</button><button class="btn hide" id="pCamPick" type="button">写真を選ぶ</button></div>
+    <div class="row hide" id="pCamB"><button class="btn ghost" id="pCamRetake" type="button">撮り直す</button><button class="btn" id="pCamOk" type="button">登録</button></div>
+    <input type="file" accept="image/*" capture="user" id="pCamFile" class="hide">
+  </div></div>
   <div id="pGame" class="hide">
     <div class="tel"><span id="pMe"></span><span>得点 <b id="pScore">0</b></span><span><b id="pRank">？？</b>位</span></div>
     <p class="msg" id="pConn" style="text-align:center"></p>
@@ -375,7 +395,7 @@ body.pfit #pBody>.box .ptop3{font-size:13px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.24</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.25</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -785,6 +805,7 @@ function sendMe(pl){if(!pl||!pl.human)return;const st=G.lastSt||{};
   pub("/me/"+pl.key,{gid:G.gid,seq:G.seq,hr,sr,fr,s:pl.score,t:+pl.time.toFixed(2),r:fr?fi+1:sr?mid:!hr&&G.rk&&(st.ph==="reveal"||st.ph==="final")?G.rk.get(pl.key)||null:null,a:pl.ans?pl.ans.c:null,q:G.cur?G.cur.id:null},true)}
 function onMsg(d){
   if(!d||typeof d!=="object"||typeof d.key!=="string"||!/^[a-z0-9]{6,20}$/.test(d.key))return;
+  if(d.type==="face"){if(isImg(d.d)&&d.d.length<150000){G.faces=G.faces||new Map();G.faces.set(d.key,d.d)}return}
   if(d.type==="hello"&&typeof d.name==="string"){
     const name=d.name.trim().slice(0,10)||"名無し";
     let pl=G.players.get(d.key);const isNew=!pl;
@@ -865,7 +886,8 @@ function nextQ(){SND.stopAll();G.lbShown=false;G.lb=null;clearTimeout(G.autoT);
     `<div class="ovin"><p class="t2">QUESTION</p><div class="t1">第${G.qi+1}問</div></div>`);
   if(bon)confetti(50);
   if(last){A.sfx("roll");setTimeout(()=>G&&G.ph==="intro"&&A.sfx("q"),1500)}else if(bon)A.sfx("bonus");else A.sfx("q");
-  setTimeout(()=>{if(!G||G.ph!=="intro")return;ovHide();startQ()},last||bon?3200:1500);
+  const go=()=>{if(!G||G.ph!=="intro")return;setCtrl([]);ovHide();startQ()};
+  setTimeout(()=>{if(!G||G.ph!=="intro")return;if(last||bon)setCtrl([["出題する",go]]);else go()},last||bon?3200:1500);
 }
 function startQ(){
   const src=G.set.qs[G.qi];const last=G.qi===G.set.qs.length-1;
@@ -983,6 +1005,7 @@ async function midLb(){
 $("urlSet").onclick=()=>{const v=$("urlIn").value.trim().split("#")[0];if(!usable(v)||/\s/.test(v)){$("urlIn").focus();return}LS.set("joinBase",v);G&&showCode()};
 $("hRankBtn").onclick=()=>G&&G.players&&G.players.size&&openLb();
 $("bgmBtn").onclick=()=>{A.init();$("bgmBtn").textContent=A.toggle()?"BGM オン":"BGM オフ"};
+const faceOf=p=>p&&p.human&&G&&G.faces&&G.faces.get(p.key)||"";
 async function finalG(){
   G.ph="finalrev";G.skip=false;A.stop();SND.stopAll(true);clearTimeout(G.autoT);G.lb=null;push({});
   setCtrl([["発表をスキップ",()=>{if(G)G.skip=true},true]]);
@@ -1009,13 +1032,13 @@ async function finalG(){
     const p=top[i];if(G.lb){G.lb.pend=i;push({},true)}
     ovShow(`<div class="beams"></div><div class="ovin"><p class="t2">${i===0?"栄えある優勝は…":`第${i+1}位は…`}</p><div class="t1 cd pulse" style="color:${MED[i]}">${i+1}</div></div>`);
     if(cust)SND.duck(.25);A.sfx("roll");await sleep(i===0?3000:2000);if(!G){ovHide();return}
-    ovShow(`<div class="beams"></div><div class="ovin"><p class="t2" style="color:${MED[i]}">${LBL[i]}</p><div class="t1" style="color:${MED[i]}">${esc(nm(p))}</div><p class="t2">${p.score}点・正解タイム合計 ${p.time.toFixed(1)}秒</p></div>`);
+    ovShow(`<div class="beams"></div><div class="ovin"><p class="t2" style="color:${MED[i]}">${LBL[i]}</p>${faceOf(p)?`<img class="ovface" src="${faceOf(p)}" alt="" style="border-color:${MED[i]}">`:""}<div class="t1" style="color:${MED[i]}">${esc(nm(p))}</div><p class="t2">${p.score}点・正解タイム合計 ${p.time.toFixed(1)}秒</p></div>`);
     if(i===0){confetti(160);A.sfx("win1")}else{confetti(i===1?70:45);A.sfx(i===1?"prize2":"prize3")}
     fill(i);await sleep(i===0?5500:3500);if(!G){ovHide();return}
   }
   ovHide();if(cust)SND.duck(1);
   const podCol=i=>{const p=top[i];if(!p)return `<div></div>`;const h=[200,150,110][i];
-    return `<div class="podc"><div class="podn">${esc(nm(p))}</div><div class="pods">${p.score}点</div><div class="podb" style="height:${h}px;background:${MED[i]}"><span>${i+1}</span></div></div>`};
+    return `<div class="podc">${faceOf(p)?`<img class="podf" src="${faceOf(p)}" alt="" style="border-color:${MED[i]}">`:""}<div class="podn">${esc(nm(p))}</div><div class="pods">${p.score}点</div><div class="podb" style="height:${h}px;background:${MED[i]}"><span>${i+1}</span></div></div>`};
   $("finWin").innerHTML=`<div class="box"><h2 style="margin-top:0;text-align:center">ベスト3</h2><div class="pod">${podCol(1)}${podCol(0)}${podCol(2)}</div></div>`;
   $("finWin").scrollIntoView({behavior:"smooth",block:"center"});
   G.ph="final";G.lb=null;G.skip=false;if(!cust)setTimeout(()=>G&&G.ph==="final"&&A.play("lobby"),1500);
@@ -1050,7 +1073,7 @@ window.addEventListener("beforeunload",e=>{if(G&&G.ph&&G.ph!=="lobby"&&G.ph!=="e
 /* ===== 回答者 ===== */
 let P=null;
 function startPlayer(code,bi){
-  show("player");$("pCode").textContent=code.toUpperCase();$("pName").value=LS.get("quizName","");
+  show("player");$("pCode").textContent=code.toUpperCase();$("pName").value=LS.get("quizName","");faceUI();
   if(LS.get("joinedCode","")===code&&LS.get("quizName",""))setTimeout(()=>{if(P&&!P.mq&&!$("pGo").disabled)$("pGo").click()},300);
   let key=LS.get("quizKey","");if(!/^[a-z0-9]{6,20}$/.test(key)){key=uid()+uid().slice(0,4);LS.set("quizKey",key)}
   P={code,bi:bi||0,key,mq:null,T:"qf26/"+code,st:null,me:null,imgs:new Map(),gid:null,seq:0,my:{},openedAt:0,lastPh:"",lastQ:"",joined:false};
@@ -1066,8 +1089,8 @@ $("pGo").onclick=async()=>{
   if(!cl){$("pMsg").textContent="通信サーバーにつながりませんでした。Wi-Fiを切ってモバイル回線で試すか、電波の良い場所でもう一度押してください。";$("pGo").disabled=false;return}
   P.mq=cl;
   const sub=()=>{try{cl.subscribe([P.T+"/st",P.T+"/me/"+P.key,P.T+"/img/#"],{qos:1})}catch(e){}};
-  sub();pHello();
-  cl.on("connect",()=>{sub();pHello();P.lastRx=Date.now();$("pConn").textContent=""});
+  sub();pHello();pFace();
+  cl.on("connect",()=>{sub();pHello();pFace();P.lastRx=Date.now();$("pConn").textContent=""});
   cl.on("offline",()=>{$("pConn").textContent="接続が切れました。再接続中…"});
   cl.on("message",(topic,buf)=>{const s=buf.toString();if(!s)return;let d;try{d=JSON.parse(s)}catch(e){return}if(!d||typeof d!=="object")return;
     P.lastRx=Date.now();
@@ -1082,10 +1105,31 @@ $("pGo").onclick=async()=>{
 function pWake(){if(!P||!P.mq)return;if(Date.now()-(P.lastRx||0)>32000){P.lastRx=Date.now();try{const c=P.mq;c.end(true,{},()=>{try{c.reconnect()}catch(e){}})}catch(e){}pRender();return}try{if(!P.mq.connected){P.mq.reconnect()}else{P.mq.subscribe([P.T+"/st",P.T+"/me/"+P.key,P.T+"/img/#"],{qos:1})}}catch(e){}pHello();pRender()}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pWake()});
 window.addEventListener("pageshow",()=>pWake());window.addEventListener("online",()=>pWake());window.addEventListener("focus",()=>pWake());
+/* 顔写真 */
+const CAM={st:null,shot:null};
+function camStop(){if(CAM.st){CAM.st.getTracks().forEach(t=>{try{t.stop()}catch(e){}});CAM.st=null}}
+function camShow(mode){$("pCamA").classList.toggle("hide",mode!=="live");$("pCamB").classList.toggle("hide",mode!=="shot");$("pCamV").classList.toggle("hide",mode!=="live");$("pCamShot").classList.toggle("hide",mode!=="shot")}
+function camCrop(src,w,h,mirror){const S=256,c=document.createElement("canvas");c.width=S;c.height=S;const x=c.getContext("2d");const m=Math.min(w,h);
+  if(mirror){x.translate(S,0);x.scale(-1,1)}x.drawImage(src,(w-m)/2,(h-m)/2,m,m,0,0,S,S);return c.toDataURL("image/jpeg",.78)}
+async function camOpen(){$("pCam").classList.remove("hide");$("pCamMsg").textContent="";camShow("live");$("pCamSnap").classList.remove("hide");$("pCamPick").classList.add("hide");
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("pCamFile").click();return}
+  try{camStop();CAM.st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:720},height:{ideal:720}},audio:false});const v=$("pCamV");v.srcObject=CAM.st;await v.play().catch(()=>{})}
+  catch(e){$("pCamMsg").textContent="カメラを起動できませんでした。カメラの使用を許可するか、下のボタンから写真を選んでください。";$("pCamSnap").classList.add("hide");$("pCamPick").classList.remove("hide")}}
+$("pCamPick").onclick=()=>{$("pCamFile").value="";$("pCamFile").click()};
+function camClose(){camStop();$("pCam").classList.add("hide")}
+$("pCamBtn").onclick=()=>{A.init();camOpen()};
+$("pCamCancel").onclick=camClose;
+$("pCamSnap").onclick=()=>{const v=$("pCamV");if(!v.videoWidth){$("pCamMsg").textContent="カメラの準備中です。少し待ってからもう一度押してください。";return}
+  CAM.shot=camCrop(v,v.videoWidth,v.videoHeight,true);$("pCamShot").src=CAM.shot;camShow("shot");A.sfx("tap")};
+$("pCamRetake").onclick=()=>{CAM.shot=null;if(CAM.st){camShow("live")}else{$("pCamFile").value="";$("pCamFile").click()}};
+$("pCamFile").onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{CAM.shot=camCrop(im,im.naturalWidth,im.naturalHeight,false);URL.revokeObjectURL(im.src);$("pCamShot").src=CAM.shot;camShow("shot")};im.src=URL.createObjectURL(f)};
+$("pCamOk").onclick=()=>{if(!CAM.shot)return;LS.set("quizFace",CAM.shot);camClose();faceUI();A.sfx("ok");if(P&&P.mq)pFace()};
+function faceUI(){const f=LS.get("quizFace","");const ok=isImg(f);$("pFaceRow").classList.toggle("hide",!ok);if(ok)$("pFaceImg").src=f;$("pCamBtn").textContent=ok?"📷 撮り直す":"📷 写真を撮る"}
+function pFace(){const f=LS.get("quizFace","");if(!isImg(f)||!P||!P.mq)return;try{P.mq.publish(P.T+"/up",JSON.stringify({type:"face",key:P.key,d:f}),{qos:1})}catch(e){}}
 function pHello(){try{P.mq&&P.mq.publish(P.T+"/up",JSON.stringify({type:"hello",key:P.key,name:P.name}),{qos:1})}catch(e){}}
 function pOnData(d){
   if(d.type!=="st"||typeof d.gid!=="string"||typeof d.seq!=="number")return;
-  if(d.gid!==P.gid){P.gid=d.gid;P.seq=0;P.my={}}
+  if(d.gid!==P.gid){P.gid=d.gid;P.seq=0;P.my={};setTimeout(pFace,800)}
   if(d.seq<P.seq)return;const fresh=d.seq>P.seq;P.seq=d.seq;P.st=d;
   const qid=d.q&&d.q.id;
   if(d.ph==="open"&&(P.lastPh!=="open"||P.lastQ!==qid)){const lim=(d.q.lim||10)*1000;let rem=typeof d.rem==="number"?d.rem:lim;
