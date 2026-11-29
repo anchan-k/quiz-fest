@@ -426,7 +426,7 @@ body.hfit #hPlay>.qcard.qwimg .qvid{max-height:36vh;max-width:46vw}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.33</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.34</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -949,7 +949,7 @@ async function opening(){
   if(!G)return;paintSeats();A.stop();
   if(rd>1){G.ph="ready";G.skip=false;push({round:rd});ovShow(`<div class="ovin readyov"><p class="t1">まもなく開始！</p><p class="t2">準備ができたら「出題を開始する」を押してください</p></div>`);
     await new Promise(r=>setCtrl([["出題を開始する",()=>{setCtrl([]);r()}]]));if(!G)return}
-  if(rd>1||!G.skip){G.skip=false;G.ph="count";for(const n of ["3","2","1"]){push({cd:n},true);ovShow(`<div class="ovin"><div class="t1 cd">${n}</div></div>`);A.sfx("count");await sleep(900);if(!G)return}
+  {G.skip=false;setCtrl([]);G.ph="count";for(const n of ["3","2","1"]){push({cd:n},true);ovShow(`<div class="ovin"><div class="t1 cd">${n}</div></div>`);A.sfx("count");await sleep(900);if(!G)return}
     push({cd:"go"},true);ovShow(`<div class="beams"></div><div class="ovin"><div class="t1">スタート！</div></div>`);A.sfx("go");await sleep(900)}
   ovHide();if(!G)return;G.skip=false;G.ph="ready";nextQ();
 }
