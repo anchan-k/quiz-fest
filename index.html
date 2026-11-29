@@ -400,7 +400,7 @@ body.pfit #pBody>.box .ptop3{font-size:13px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.28</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.29</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -938,7 +938,7 @@ function openQ(){
     if(isOrd(q)){const ok2=Math.random()<pc*.6;let c=q.a.slice();if(!ok2){if(Math.random()<.6){const x=Math.random()*3|0;[c[x],c[x+1]]=[c[x+1],c[x]]}else{do{c=shuffle([0,1,2,3])}while(isOk(c,q.a))}}
       p.cpu={c,t:Math.min((ok2?rnd(2.5,5):rnd(3,q.lim))+(1-p.skill)*rnd(0,3),q.lim-.2)};return}
     p.cpu={c:ok?q.a:[0,1,2,3].filter(i=>i!==q.a)[Math.random()*3|0],t:Math.min(t,q.lim-.2)}});
-  setCtrl([["締め切る",()=>closeQ(),true]]);
+  setCtrl([]);
   push({});
   let lastSec=99;const seats=$("hSeats").children;
   const loop=now=>{if(!G||G.ph!=="open")return;const el=(now-G.openAt)/1000;$("hTbar").style.transform=`scaleX(${Math.max(0,1-el/q.lim)})`;$("hSec").textContent=Math.max(0,Math.ceil(q.lim-el));
@@ -955,17 +955,17 @@ function closeQ(){
   if(G.snd){const el=(performance.now()-G.openAt)/1000;if(el<G.cur.lim-.4)SND.stopAll()}else A.sfx("close");
   $("hTbar").style.transform="scaleX(0)";$("hSec").textContent="0";$("hStage").textContent="締め切り";setCtrl([]);
   const el=(performance.now()-G.openAt)/1000;const qid=G.cur.id;
-  clearTimeout(G.autoT);G.autoT=setTimeout(()=>{if(!G||G.ph!=="closed"||!G.cur||G.cur.id!==qid||G.lbRun)return;if(isOrd(G.cur))orderStep();else revealQ()},isOrd(G.cur)?2000:3800);
+  clearTimeout(G.autoT);const auto=()=>{if(!G||G.ph!=="closed"||!G.cur||G.cur.id!==qid)return;if(G.lbRun||!$("modal").classList.contains("hide")){G.autoT=setTimeout(auto,1000);return}if(isOrd(G.cur))orderStep();else revealQ()};G.autoT=setTimeout(auto,isOrd(G.cur)?2000:3800);
   setTimeout(()=>{
     if(!G)return;
     G.players.forEach(p=>{if(!p.human)p.ans=p.cpu&&p.cpu.t<=el?p.cpu:null;p.cpu=null});
     G.ph="closed";
     if(isOrd(G.cur)){G.counts=null;const n=[...G.players.values()].filter(p=>p.ans).length;$("hStage").textContent=`回答 ${n}人`;
-      setCtrl([["正解発表（1番目）",()=>orderStep()]]);push({});return}
+      setCtrl([]);push({});return}
     const counts=[0,0,0,0];G.players.forEach(p=>{if(p.ans)counts[p.ans.c]++});G.counts=counts;
     const tot=Math.max(1,G.players.size);
     [...$("hChoices").children].forEach((b,i)=>{b.querySelector(".cnt").textContent=counts[i]+"人";b.querySelector(".bar").style.width=(counts[i]/tot*100)+"%"});
-    setCtrl([["正解発表",()=>revealQ()]]);
+    setCtrl([]);
     push({counts});
   },800);
 }
@@ -1012,7 +1012,7 @@ function openLb(){
   if(!["reveal","closed"].includes(G.ph)){const rk=ranked().slice(0,10).map((p,i)=>({r:i+1,name:p.name+(p.human?"":"（CPU）"),s:p.score,time:p.time}));$("lbList").innerHTML=lbRows(rk);$("modal").classList.remove("hide");return}
   midLb()}
 async function midLb(){
-  const run=G.lbRun=Date.now();G.skip=false;A.stop();clearTimeout(G.autoT);
+  const run=G.lbRun=Date.now();G.skip=false;A.stop();if(G.ph!=="closed")clearTimeout(G.autoT);
   const rkAll=ranked();const top=rkAll.slice(0,10);const nm=p=>p.name+(p.human?"":"（CPU）");
   G.lbRk=new Map(rkAll.map((p,i)=>[p.key,i+1]));G.lb={k:"mid",qi:G.qi,n:top.length,shown:top.length,done:false,rows:[]};push({},true);
   $("lbList").innerHTML=top.map((p,i)=>`<li data-r="${i}" style="opacity:.35"><span class="r">${i+1}</span><span class="nm">？？？</span><span class="t"></span></li>`).join("");
