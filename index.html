@@ -335,7 +335,7 @@ body.hfit #hReveal .mid{overflow-wrap:anywhere;line-height:1.35}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.14</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.15</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -385,6 +385,9 @@ const A={ctx:null,on:true,iv:0,bus:null,step:0,next:0,tr:null,
  kick(t,dest){const c=this.ctx;const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.12);g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g).connect(dest);o.start(t);o.stop(t+.35)},
  snare(t,dest,v=.35){this.noise(t,.16,v,1400,dest);this.tone(190,t,.08,"triangle",v*.6,dest)},
  hat(t,dest,v=.12){this.noise(t,.04,v,7000,dest)},
+ tom(t,f,dest,v=.5){const c=this.ctx;const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(f*1.6,t);o.frequency.exponentialRampToValueAtTime(f,t+.08);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(g).connect(dest||this.mg);o.start(t);o.stop(t+.4)},
+ crash(t,d,v,dest){this.noise(t,d,v,4500,dest);this.noise(t,d*.6,v*.6,9000,dest)},
+ clap(t,d,v){const c=this.ctx;for(let i=0;i<Math.round(d*55);i++){const x=t+Math.random()*d,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=this.nb;f.type="bandpass";f.frequency.value=900+Math.random()*1800;f.Q.value=1.2;const vv=v*(.4+Math.random()*.6)*Math.min(1,(t+d-x)/(d*.5));g.gain.setValueAtTime(vv,x);g.gain.exponentialRampToValueAtTime(.0008,x+.05);s.connect(f).connect(g).connect(this.mg);s.start(x,Math.random()*.8);s.stop(x+.07)}},
  brass(ns,t,d,v,dest){ns.forEach(n=>{this.tone(this.mf(n),t,d,"sawtooth",v,dest,2400);this.tone(this.mf(n)*1.004,t,d,"sawtooth",v*.6,dest,2400)})},
  play(name){this.init();if(!this.ctx)return;this.stop();this.tr=TR[name];this.bus=this.ctx.createGain();this.bus.gain.value=.55;this.bus.connect(this.mg);this.step=0;this.next=this.ctx.currentTime+.06;
   this.iv=setInterval(()=>{const tr=this.tr;if(!tr)return;const sp=60/tr.bpm/4;while(this.next<this.ctx.currentTime+.12){tr.fn(this.step%tr.len,this.next,sp,this.bus);this.next+=sp;this.step++}},25)},
@@ -396,7 +399,12 @@ const A={ctx:null,on:true,iv:0,bus:null,step:0,next:0,tr:null,
   if(n==="tap"){this.tone(m(84),t,.08,"triangle",.2)}
   if(n==="tick"){this.tone(1500,t,.05,"square",.08)}
   if(n==="close"){this.brass([57,64,69,72],t,.9,.06);this.noise(t,.9,.25,3000);this.kick(t,this.mg)}
-  if(n==="roll"){for(let i=0;i<26;i++)this.snare(t+i*.055,this.mg,.06+i*.009);this.noise(t+1.45,1.4,.35,4000)}
+  if(n==="roll"){let x=t,i=0;while(x<t+1.5){const k=(x-t)/1.5;this.snare(x,this.mg,.05+k*.28);if(i%4===0)this.tom(x,70+k*40,this.mg,.15+k*.35);x+=.075-k*.045;i++}
+    this.noise(t,1.5,.04,6000);[0,1,2].forEach(j=>this.tom(t+1.32+j*.06,120-j*25,this.mg,.6))}
+  if(n==="reveal"){this.kick(t,this.mg);this.crash(t,1.8,.32);this.brass([60,64,67,72],t,.16,.06,this.mg);this.brass([60,64,67,72],t+.18,.16,.06,this.mg);
+    this.kick(t+.36,this.mg);this.brass([65,69,72,77],t+.36,.2,.06,this.mg);this.kick(t+.6,this.mg);this.crash(t+.6,2.2,.28);this.brass([67,71,74,79],t+.6,1.6,.065,this.mg);
+    this.tone(this.mf(91),t+.6,1.2,"square",.07);this.tone(this.mf(96),t+.6,1.4,"triangle",.07);this.clap(t+.5,2.6,.22)}
+  if(n==="buzz"){this.tone(220,t,.55,"square",.09,null,1200);this.tone(233,t,.55,"square",.07,null,1200)}
   if(n==="ok"){this.tone(m(88),t,.35,"square",.14);this.tone(m(84),t+.22,.6,"square",.14);[72,76,79,84].forEach((x,i)=>this.tone(m(x),t+.5+i*.07,.5,"triangle",.12))}
   if(n==="ng"){this.tone(110,t,.7,"sawtooth",.12,null,900);this.tone(116,t,.7,"sawtooth",.1,null,900)}
   if(n==="q"){[72,76,79].forEach((x,i)=>{this.brass([x],t+i*.1,.12,.05,this.mg);this.hat(t+i*.1,this.mg,.15)});this.brass([72,76,79,84],t+.32,.7,.05,this.mg);this.kick(t+.32,this.mg);this.noise(t+.32,.6,.2,5000)}
@@ -413,11 +421,15 @@ const TR={
   if(i%2===0)A.tone(A.mf(ROOT[bar]+(i%4===2?12:0)),t,sp*1.7,"triangle",.3,b);
   if([3,6,10,14].includes(i))A.brass(CH[bar],t,sp*1.4,.035,b);
   if(LEAD[s])A.tone(A.mf(LEAD[s]),t,sp*1.9,"square",.06,b)}},
- think:{bpm:152,len:32,fn(s,t,sp,b){const bar=s>>4;
-  if(s%8===0)A.kick(t,b);A.hat(t,b,s%2?.04:.08);if(s%4===0)A.tone(1600,t,.03,"square",.05,b);
-  A.tone(A.mf(s%2?45:33),t,sp*.9,"sawtooth",.09,b,700);
-  if(s%2===0){const ar=bar?[68,71,76,80]:[69,72,76,81];A.tone(A.mf(ar[(s>>1)%4]),t,sp*1.6,"triangle",.07,b)}
-  if(s===0||s===16)A.brass(bar?[64,68,71]:[57,60,64],t,sp*14,.012,b)}}
+ think:{bpm:172,len:64,fn(s,t,sp,b){const bar=s>>4,i=s&15;
+  const RT=[45,41,43,40],ST=[[69,72,76],[65,69,72],[67,71,74],[64,68,71]],RIFF=[81,0,76,81,0,76,82,81, 79,0,74,79,0,74,77,76];
+  if(i%4===0)A.kick(t,b);if(i===4||i===12)A.snare(t,b,.22);A.hat(t,b,i%2?.05:.1);
+  if(i%2===0)A.tone(2000,t,.025,"square",.045,b);
+  A.tone(A.mf(RT[bar]+(i%2?12:0)),t,sp*.85,"sawtooth",.1,b,900);
+  if(i===0||i===10)A.brass(ST[bar],t,sp*(i?2:3),.045,b);
+  if(bar<3||i<12){const n=RIFF[i]&&RIFF[i]+(bar===1?-4:bar===2?-2:bar===3?-5:0);if(n)A.tone(A.mf(n),t,sp*.9,"square",.05,b,3200)}
+  if(bar===3&&i>=12){A.snare(t,b,.12+(i-12)*.06);A.tom(t,90+(i-12)*25,b,.35)}
+  if(s===0)A.crash(t,1.2,.12,b)}}
 };
 
 
@@ -785,7 +797,7 @@ function orderStep(){
 function revealQ(fast0){
   if(G.ph!=="closed")return;G.ph="drum";setCtrl([]);if(!fast0)A.sfx("roll");
   setTimeout(()=>{
-    if(!G)return;const q=G.cur;G.ph="reveal";A.sfx("ok");
+    if(!G)return;const q=G.cur;G.ph="reveal";A.sfx("reveal");
     const seats=$("hSeats").children;
     if(!isOrd(q))[...$("hChoices").children].forEach((b,i)=>b.classList.add(i===q.a?"right":"dim"));
     G.players.forEach(p=>{const ok=p.ans&&isOk(p.ans.c,q.a);if(ok){p.score+=q.pts;p.time+=p.ans.t}const s=seats[p.seat];if(s){s.classList.remove("on");s.classList.add(ok?"ok":"ng")}});
