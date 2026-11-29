@@ -287,6 +287,8 @@ body.pfit #pBody .mult{font-size:12px;margin-top:2px}
   <details class="box" id="sndBox" style="margin-top:14px"><summary style="cursor:pointer;font-weight:800">🎵 自分で用意した音を使う（出題者の端末だけ）</summary>
     <label class="row" style="gap:8px;margin-top:10px;font-weight:800"><input type="checkbox" class="sndOn" style="width:22px;height:22px"> 用意した音源を使う</label>
     <p class="cpnote">⚠️ テレビ番組の音源や市販の曲には著作権があります。使ってよいと確認できたものだけを、身内の集まりの範囲で使ってください。ファイルはこの端末の中だけに保存され、ネット上には公開されません。オフにすると、すべてアプリのオリジナル音になります。</p>
+    <label class="row" style="gap:8px;margin-top:6px;font-weight:800"><input type="checkbox" id="sndNorm" style="width:22px;height:22px"> 音量を自動でそろえる</label>
+    <p class="note" style="margin:2px 0 6px">ファイルごとの音の大きさを分析して、小さすぎる曲は大きく、大きすぎる曲は小さくして、ちょうどよい音量に自動でそろえます。音割れもしないように調整します。</p>
     <div id="sndList"></div></details>
   <h2>問題セット（出題者用）</h2>
   <div class="sets" id="sets"></div>
@@ -357,7 +359,7 @@ body.pfit #pBody .mult{font-size:12px;margin-top:2px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.22</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.23</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -491,27 +493,37 @@ const IDB={db:null,mem:new Map(),
 /* ===== 自分で用意した音（この端末だけに保存） ===== */
 const SND={on:(()=>{try{return localStorage.getItem("qf_snd_on")!=="0"}catch(e){return true}})(),
   slots:[["entry","エントリー曲","参加受付中（QRコードを表示している間）にくり返し流れます"],["normal","通常問題の出題音","シンキングタイム中に流れます（通常問題）"],["bonus","ボーナス問題の音","シンキングタイム15秒で流れます"],["final","最終問題の音","シンキングタイム20秒で流れます"],["reveal","正解発表の音","正解発表のときに流れます"],["finale","最終結果発表の曲","最終結果を発表している間に流れます"]],
-  el:{},blob:{},buf:{},dec:{},info:{},cur:null,act:[],
+  el:{},blob:{},buf:{},dec:{},info:{},lv:{},cur:null,act:[],
+  norm:(()=>{try{return localStorage.getItem("qf_snd_norm")!=="0"}catch(e){return true}})(),
+  /* 音量の自動調整：無音部分を除いた平均音量を -19dBFS にそろえ、ピークは -1dBFS まで（超える分はリミッターで抑える） */
+  analyze(buf){const n=buf.length,ch=buf.numberOfChannels,bl=Math.max(1,Math.round(buf.sampleRate*.4));const D=[];for(let c=0;c<ch;c++)D.push(buf.getChannelData(c));
+    let pk=0;const E=[];for(let i=0;i<n;i+=bl){let e=0,m=Math.min(n,i+bl);for(let j=i;j<m;j++){let v=0;for(let c=0;c<ch;c++){const x=D[c][j];v+=x;const ax=x<0?-x:x;if(ax>pk)pk=ax}v/=ch;e+=v*v}E.push(e/(m-i))}
+    const ok=E.filter(e=>e>1e-7);if(!ok.length||pk<1e-5)return 1;const mean=ok.reduce((a,b)=>a+b,0)/ok.length;const rel=ok.filter(e=>e>mean*.1);const rms=Math.sqrt(rel.reduce((a,b)=>a+b,0)/rel.length);
+    let g=10**(-19/20)/rms;g=Math.min(g,10**(-1/20)/pk*1.6);return Math.max(.1,Math.min(100,g))},
+  level(k){return this.norm&&this.lv[k]?this.lv[k]:1},
+  setNorm(v){this.norm=!!v;try{localStorage.setItem("qf_snd_norm",v?"1":"0")}catch(e){}this.act.forEach(h=>this.vol(h,A.on?this.level(h.k):0,200));renderSnd()},
+  out(){const c=A.ctx;if(!c)return null;if(!this.lim||this.lim.context!==c){const L=c.createDynamicsCompressor();L.threshold.value=-2;L.knee.value=0;L.ratio.value=20;L.attack.value=.002;L.release.value=.2;L.connect(c.destination);this.lim=L}return this.lim},
   async load(){for(const [k] of this.slots){const v=await IDB.aget("snd_"+k).catch(()=>null);this.set(k,v)}this.prep()},
-  set(k,v){const old=this.el[k];if(old){try{old.pause()}catch(e){}URL.revokeObjectURL(old.src)}delete this.el[k];delete this.info[k];delete this.blob[k];delete this.buf[k];delete this.dec[k];
+  set(k,v){const old=this.el[k];if(old){try{old.pause()}catch(e){}URL.revokeObjectURL(old.src)}delete this.el[k];delete this.info[k];delete this.blob[k];delete this.buf[k];delete this.dec[k];delete this.lv[k];
     if(v&&v.blob){const a=new Audio(URL.createObjectURL(v.blob));a.preload="auto";a.setAttribute("playsinline","");this.el[k]=a;this.blob[k]=v.blob;this.info[k]={name:v.name||"音声ファイル"};this.prep()}},
   /* 音声はWebAudioに読み込んでから鳴らす（スマホ・タブレットで画面タップ以外のタイミングでも確実に鳴らすため） */
-  prep(){const c=A.ctx;if(!c)return;for(const k in this.blob){if(this.buf[k]||this.dec[k])continue;const b=this.blob[k];
-    this.dec[k]=b.arrayBuffer().then(ab=>new Promise((ok,ng)=>{const r=c.decodeAudioData(ab,ok,ng);if(r&&r.then)r.then(ok,ng)})).then(buf=>{if(this.blob[k]===b)this.buf[k]=buf}).catch(e=>{console.warn("decode",k,e)})}},
+  prep(){let c=A.ctx;if(!c){try{const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;c=this.oc||(this.oc=new O(1,1,44100))}catch(e){return}}
+    for(const k in this.blob){if(this.buf[k]||this.dec[k])continue;const b=this.blob[k];
+    this.dec[k]=b.arrayBuffer().then(ab=>new Promise((ok,ng)=>{const r=c.decodeAudioData(ab,ok,ng);if(r&&r.then)r.then(ok,ng)})).then(buf=>{if(this.blob[k]!==b)return;this.buf[k]=buf;try{this.lv[k]=this.analyze(buf)}catch(e){}renderSnd()}).catch(e=>{console.warn("decode",k,e);delete this.dec[k]})}},
   has(k){return this.on&&!!this.el[k]},
   setOn(v){this.on=!!v;try{localStorage.setItem("qf_snd_on",v?"1":"0")}catch(e){}if(!v)this.stopAll(true);syncSndUI()},
   playing(){return this.act.length>0},
   play(k,lim,loop,onEnd){if(!this.on||!this.el[k])return false;this.stopAll(true);A.init();const c=A.ctx,buf=this.buf[k];
-    if(c&&buf){const src=c.createBufferSource(),g=c.createGain();src.buffer=buf;src.loop=!!loop||!!(lim&&lim>buf.duration+.2);g.gain.value=A.on?1:0;src.connect(g).connect(c.destination);
-      const h={src,g,stop(){try{src.stop()}catch(e){}}};src.onended=()=>{this.act=this.act.filter(x=>x!==h);if(this.cur===h)this.cur=null;onEnd&&onEnd()};src.start();this.act.push(h);this.cur=h;return true}
-    const a=this.el[k];a.loop=!!loop||!!(lim&&a.duration&&lim>a.duration+.2);a.volume=A.on?1:0;try{a.currentTime=0}catch(e){}
-    const h={a,g:null,stop(){a.pause()}};a.onended=()=>{this.act=this.act.filter(x=>x!==h);if(this.cur===h)this.cur=null;onEnd&&onEnd()};
+    if(c&&buf){const src=c.createBufferSource(),g=c.createGain();src.buffer=buf;src.loop=!!loop||!!(lim&&lim>buf.duration+.2);g.gain.value=A.on?this.level(k):0;src.connect(g).connect(this.out()||c.destination);
+      const h={k,src,g,stop(){try{src.stop()}catch(e){}}};src.onended=()=>{this.act=this.act.filter(x=>x!==h);if(this.cur===h)this.cur=null;onEnd&&onEnd()};src.start();this.act.push(h);this.cur=h;return true}
+    const a=this.el[k];a.loop=!!loop||!!(lim&&a.duration&&lim>a.duration+.2);a.volume=A.on?Math.min(1,this.level(k)):0;try{a.currentTime=0}catch(e){}
+    const h={k,a,g:null,stop(){a.pause()}};a.onended=()=>{this.act=this.act.filter(x=>x!==h);if(this.cur===h)this.cur=null;onEnd&&onEnd()};
     const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{this.act=this.act.filter(x=>x!==h);warnBar("用意した音源を再生できませんでした。画面を一度タップしてから進めてください。")});this.act.push(h);this.cur=h;this.prep();return true},
   vol(h,v,ms){if(h.g){const c=A.ctx,t=c.currentTime;h.g.gain.cancelScheduledValues(t);h.g.gain.setValueAtTime(h.g.gain.value,t);h.g.gain.linearRampToValueAtTime(v,t+ms/1000)}
-    else{const a=h.a,from=a.volume,st=performance.now();const f=()=>{const k=Math.min(1,(performance.now()-st)/Math.max(1,ms));try{a.volume=from+(v-from)*k}catch(e){}if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}},
+    else{const a=h.a,from=a.volume,st=performance.now();const f=()=>{v=Math.min(1,v);const k=Math.min(1,(performance.now()-st)/Math.max(1,ms));try{a.volume=from+(v-from)*k}catch(e){}if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}},
   stopAll(now){const L=this.act;this.act=[];this.cur=null;L.forEach(h=>{if(h.src)h.src.onended=null;else h.a.onended=null;if(now){h.stop();return}this.vol(h,0,400);setTimeout(()=>h.stop(),450)})},
-  mute(on){this.act.forEach(h=>this.vol(h,on?1:0,30))},
-  duck(v){const h=this.cur;if(!h||!A.on)return;this.vol(h,v,400)}};
+  mute(on){this.act.forEach(h=>this.vol(h,on?this.level(h.k):0,30))},
+  duck(v){const h=this.cur;if(!h||!A.on)return;this.vol(h,v*this.level(h.k),400)}};
 {const _ai=A.init.bind(A);A.init=function(){_ai();SND.prep()}}
 document.addEventListener("pointerdown",()=>{if(Object.keys(SND.blob).length)A.init()},true);
 
@@ -565,8 +577,9 @@ $("impFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!
 $("newSet").onclick=()=>openEditor({id:uid(),title:"",qs:[blankQ()]});
 function syncSndUI(){document.querySelectorAll(".sndOn").forEach(c=>c.checked=SND.on);const n=SND.slots.filter(([k])=>SND.el[k]).length;const e=$("suSndN");if(e)e.textContent=`（設定済み ${n}/${SND.slots.length}）`}
 document.addEventListener("change",e=>{if(e.target.classList&&e.target.classList.contains("sndOn"))SND.setOn(e.target.checked)});
-function renderSnd(){syncSndUI();$("sndList").innerHTML=SND.slots.map(([k,label,desc])=>`<div class="sndrow"><div><b>${label}</b><br><span class="note" style="margin:0">${desc}</span><br><span class="sndst ${SND.has(k)?"ok":""}">${SND.has(k)?"設定済み："+esc(SND.info[k].name):"未設定（オリジナル音）"}</span></div>
+function renderSnd(){syncSndUI();{const n=$("sndNorm");if(n)n.checked=SND.norm}$("sndList").innerHTML=SND.slots.map(([k,label,desc])=>`<div class="sndrow"><div><b>${label}</b><br><span class="note" style="margin:0">${desc}</span><br><span class="sndst ${SND.has(k)?"ok":""}">${SND.has(k)?"設定済み："+esc(SND.info[k].name):"未設定（オリジナル音）"}</span>${SND.el[k]?`<br><span class="note" style="margin:0">${!SND.norm?"音量の自動調整：オフ":SND.lv[k]?(()=>{const db=20*Math.log10(SND.lv[k]);return Math.abs(db)<1?"音量：ちょうどよい大きさです":`音量を自動調整：${db>0?"+":""}${db.toFixed(0)}dB（${db>0?"大きく":"小さく"}します）`})():"音量を分析中…"}</span>`:""}</div>
   <div class="row"><span class="btn ghost file mini">${SND.has(k)?"変更":"ファイルを選ぶ"}<input type="file" accept="audio/*" data-snd="${k}"></span>${SND.has(k)?`<button class="btn ghost mini" data-sndplay="${k}">▶ 試聴</button><button class="btn danger mini" data-snddel="${k}">外す</button>`:""}</div></div>`).join("")}
+$("sndNorm").addEventListener("change",e=>SND.setNorm(e.target.checked));
 $("sndList").addEventListener("change",async e=>{const k=e.target.dataset.snd;if(!k||!e.target.files[0])return;const f=e.target.files[0];
   if(f.size>20*1024*1024){alert("20MB以下のファイルにしてください");return}const v={name:f.name,blob:f.slice(0,f.size,f.type||"audio/mp4")};await IDB.aput("snd_"+k,v).catch(()=>{});SND.set(k,v);renderSnd()});
 $("sndList").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
