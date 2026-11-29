@@ -254,6 +254,11 @@ body.hfit #hReveal .mid{overflow-wrap:anywhere;line-height:1.35}
  body.hfit #hReveal .list{clear:both}
 }
 .ctrl{z-index:9}
+.mult{display:inline-block;margin-top:4px;padding:2px 10px;border-radius:999px;background:#d81b3c;color:#fff;font-size:13px;font-weight:800}
+.multbox{margin:10px auto 0;max-width:340px;padding:10px 12px;border-radius:12px;background:#fff3c4;color:#5a1020;font-size:15px;line-height:1.5;text-align:center}
+.multbox b{font-size:20px;color:#d81b3c}
+.t1.bonus{background:linear-gradient(90deg,#ffe066,#ff8a3d,#ff4fa3,#7a5cff,#33c3ff);-webkit-background-clip:text;background-clip:text;color:transparent;animation:pop .6s,pulse 1s infinite}
+body.pfit #pBody .mult{font-size:12px;margin-top:2px}
 </style>
 </head>
 <body>
@@ -296,7 +301,8 @@ body.hfit #hReveal .mid{overflow-wrap:anywhere;line-height:1.35}
     <div><label for="suNum">出題数</label>
       <select id="suNum"><option value="5">5問</option><option value="10" selected>10問</option><option value="15">15問</option><option value="20">20問</option><option value="0">セットの全問題</option></select><p class="note" id="suInfo" style="margin:4px 0 0"></p></div>
     <label class="row" style="gap:8px"><input type="checkbox" id="suShuf" checked style="width:22px;height:22px"> 選択肢の順番をシャッフル</label>
-    <label class="row" style="gap:8px"><input type="checkbox" id="suFinal" checked style="width:22px;height:22px"> 最終問題は正解で2ポイント</label>
+    <label class="row" style="gap:8px"><input type="checkbox" id="suBonus" checked style="width:22px;height:22px"> 真ん中の問題をボーナス問題にする（得点2倍・タイムも2倍で加算）</label>
+    <label class="row" style="gap:8px"><input type="checkbox" id="suFinal" checked style="width:22px;height:22px"> 最終問題は得点3倍（タイムも3倍で加算）</label>
     <button class="btn wide" id="suGo">参加受付をはじめる</button>
   </div>
 </section>
@@ -335,7 +341,7 @@ body.hfit #hReveal .mid{overflow-wrap:anywhere;line-height:1.35}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.15</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.16</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -404,6 +410,10 @@ const A={ctx:null,on:true,iv:0,bus:null,step:0,next:0,tr:null,
   if(n==="reveal"){this.kick(t,this.mg);this.crash(t,1.8,.32);this.brass([60,64,67,72],t,.16,.06,this.mg);this.brass([60,64,67,72],t+.18,.16,.06,this.mg);
     this.kick(t+.36,this.mg);this.brass([65,69,72,77],t+.36,.2,.06,this.mg);this.kick(t+.6,this.mg);this.crash(t+.6,2.2,.28);this.brass([67,71,74,79],t+.6,1.6,.065,this.mg);
     this.tone(this.mf(91),t+.6,1.2,"square",.07);this.tone(this.mf(96),t+.6,1.4,"triangle",.07);this.clap(t+.5,2.6,.22)}
+  if(n==="bonus"){for(let i=0;i<16;i++)this.tone(this.mf(60+i*2),t+i*.035,.12,"square",.06);
+    [84,88,91,96].forEach((x,i)=>{this.tone(this.mf(x),t+.6+i*.11,.5,"triangle",.1);this.tone(this.mf(x+12),t+.6+i*.11,.3,"sine",.05)});
+    this.kick(t+.6,this.mg);this.crash(t+.6,1.2,.2);this.brass([65,69,72,77],t+1.05,.14,.06,this.mg);this.brass([67,71,74,79],t+1.22,.14,.06,this.mg);
+    this.kick(t+1.4,this.mg);this.crash(t+1.4,1.8,.3);this.brass([72,76,79,84],t+1.4,1.3,.07,this.mg);this.tone(this.mf(96),t+1.4,1.2,"square",.06);this.clap(t+1.4,1.6,.16)}
   if(n==="buzz"){this.tone(220,t,.55,"square",.09,null,1200);this.tone(233,t,.55,"square",.07,null,1200)}
   if(n==="ok"){this.tone(m(88),t,.35,"square",.14);this.tone(m(84),t+.22,.6,"square",.14);[72,76,79,84].forEach((x,i)=>this.tone(m(x),t+.5+i*.07,.5,"triangle",.12))}
   if(n==="ng"){this.tone(110,t,.7,"sawtooth",.12,null,900);this.tone(116,t,.7,"sawtooth",.1,null,900)}
@@ -457,6 +467,7 @@ $("codeGo").onclick=()=>{const c=$("codeIn").value.trim().toLowerCase();if(/^[a-
 let SETS=[],editing=null;
 const sampleSet=()=>({id:"sample",title:"サンプル：一般常識",sample:true,qs:SAMPLE.map(([q,c],i)=>({id:"s"+i,q,c:c.slice(),a:0,lim:10,qi:null,ai:null,ci:[null,null,null,null]}))});
 const blankQ=()=>({id:uid(),q:"",c:["","","",""],a:0,lim:10,qi:null,ai:null,ci:[null,null,null,null]});
+const isBonus=i=>!!(G&&G.bonus&&G.set&&G.set.qs.length>=3&&i===Math.ceil(G.set.qs.length/2)-1&&i!==G.set.qs.length-1);
 const isOrd=q=>q&&q.type==="order";
 const isOk=(c,a)=>Array.isArray(a)?Array.isArray(c)&&c.length===a.length&&c.every((v,i)=>v===a[i]):c===a;
 const isPerm=c=>Array.isArray(c)&&c.length===4&&[0,1,2,3].every(i=>c.includes(i));
@@ -608,7 +619,7 @@ const newCode=()=>Array.from({length:4},()=>"abcdefghjkmnpqrstuvwxyz23456789"[Ma
 $("suGo").onclick=()=>{
   A.init();const s0=G.set;const nq=+$("suNum").value;let qs=s0.sample?shuffle(s0.qs):s0.qs.slice();if(nq>0)qs=qs.slice(0,nq);const s={...s0,qs};
   const asked={};asked[s0.id]=new Set(qs.map(q=>q.id));
-  G={set:s,setId:s0.id,asked,round:1,shuf:$("suShuf").checked,final2:$("suFinal").checked,cpu:+$("suCpu").value,gid:uid(),seq:0,code:newCode(),
+  G={set:s,setId:s0.id,asked,round:1,shuf:$("suShuf").checked,final3:$("suFinal").checked,bonus:$("suBonus").checked,cpu:+$("suCpu").value,gid:uid(),seq:0,code:newCode(),
      ph:"lobby",qi:-1,players:new Map(),conns:new Map(),seatN:0,cur:null,lastSt:null,timerRaf:0};
   $("hSeats").innerHTML=seatsHTML();
   show("host");$("hLobby").classList.remove("hide");$("hPlay").classList.add("hide");$("hFinal").classList.add("hide");
@@ -670,7 +681,7 @@ function paintSeats(){[...$("hSeats").children].forEach(s=>s.className="seat x")
 function ranked(){return [...G.players.values()].sort((a,b)=>b.score-a.score||a.time-b.time)}
 function push(extra){G.seq++;const q=G.cur;
   const st={type:"st",gid:G.gid,seq:G.seq,ph:G.ph,qn:G.qi+1,total:G.set.qs.length,n:G.players.size,...extra};
-  if(q&&G.ph!=="lobby"&&G.ph!=="final"&&G.ph!=="end"){st.q={id:q.id,type:q.type,text:q.q,ch:q.c,img:q.qi?q.id+"-q":null,lim:q.lim,pts:q.pts};if(q.ci&&q.ci.some(Boolean))st.q.cimg=q.ci.map((c,k)=>c?q.id+"-c"+k:null);if(extra.ans!==undefined&&q.ai)st.aimg=q.id+"-a"}
+  if(q&&G.ph!=="lobby"&&G.ph!=="final"&&G.ph!=="end"){st.q={id:q.id,type:q.type,text:q.q,ch:q.c,img:q.qi?q.id+"-q":null,lim:q.lim,pts:q.pts,kind:q.kind||""};if(q.ci&&q.ci.some(Boolean))st.q.cimg=q.ci.map((c,k)=>c?q.id+"-c"+k:null);if(extra.ans!==undefined&&q.ai)st.aimg=q.id+"-a"}
   if(G.ph==="open")st.rem=Math.max(0,q.lim*1000-(performance.now()-G.openAt));
   G.lastSt=st;
   if(G.ph==="reveal"||G.ph==="final"){G.rk=new Map();ranked().forEach((p,i)=>G.rk.set(p.key,i+1))}
@@ -717,21 +728,25 @@ async function opening(){
 }
 function nextQ(){
   if(G.ph==="lobby"){opening();return}
-  G.qi++;const last=G.qi===G.set.qs.length-1;
+  G.qi++;const last=G.qi===G.set.qs.length-1;const bon=isBonus(G.qi);
   G.ph="intro";G.skip=false;A.stop();setCtrl([]);$("hReveal").classList.add("hide");
-  G.cur=null;push({intro:G.qi+1,last});
-  ovShow(last?`<div class="beams"></div><div class="ovin"><p class="t2">泣いても笑っても</p><div class="t1">最終問題</div>${G.final2?`<p class="t2">正解で2ポイント！</p>`:""}</div>`:`<div class="ovin"><p class="t2">QUESTION</p><div class="t1">第${G.qi+1}問</div></div>`);
-  if(last){A.sfx("roll");setTimeout(()=>G&&G.ph==="intro"&&A.sfx("q"),1500)}else A.sfx("q");
-  setTimeout(()=>{if(!G||G.ph!=="intro")return;ovHide();startQ()},last?3000:1500);
+  const mult=last&&G.final3?3:bon?2:1;
+  G.cur=null;push({intro:G.qi+1,last,bonus:bon,mult});
+  ovShow(last?`<div class="beams"></div><div class="ovin"><p class="t2">泣いても笑っても</p><div class="t1">最終問題</div>${mult>1?`<p class="t2">正解で得点${mult}倍！</p><p class="t2" style="font-size:clamp(16px,2.4vw,26px)">回答タイムも${mult}倍で加算</p>`:""}</div>`:
+    bon?`<div class="beams"></div><div class="ovin"><p class="t2">チャンス到来！</p><div class="t1 bonus">ボーナス問題</div><p class="t2">正解で得点2倍！</p><p class="t2" style="font-size:clamp(16px,2.4vw,26px)">回答タイムも2倍で加算</p></div>`:
+    `<div class="ovin"><p class="t2">QUESTION</p><div class="t1">第${G.qi+1}問</div></div>`);
+  if(bon)confetti(50);
+  if(last){A.sfx("roll");setTimeout(()=>G&&G.ph==="intro"&&A.sfx("q"),1500)}else if(bon)A.sfx("bonus");else A.sfx("q");
+  setTimeout(()=>{if(!G||G.ph!=="intro")return;ovHide();startQ()},last||bon?3200:1500);
 }
 function startQ(){
   const src=G.set.qs[G.qi];const last=G.qi===G.set.qs.length-1;
   const ord=isOrd(src);let order=[0,1,2,3];if(ord){do{order=shuffle([0,1,2,3])}while(order.every((v,i)=>v===i))}else if(G.shuf||G.set.sample)order=shuffle(order);
-  G.cur={id:"q"+G.qi+uid().slice(0,4),type:ord?"order":"choice",q:src.q,c:order.map(i=>src.c[i]),a:ord?[0,1,2,3].map(k=>order.indexOf(k)):order.indexOf(src.a),qi:isImg(src.qi)?src.qi:null,ai:isImg(src.ai)?src.ai:null,ci:order.map(i=>ciOf(src)[i]),lim:src.lim||10,pts:last&&G.final2?2:1};
+  G.cur={id:"q"+G.qi+uid().slice(0,4),type:ord?"order":"choice",q:src.q,c:order.map(i=>src.c[i]),a:ord?[0,1,2,3].map(k=>order.indexOf(k)):order.indexOf(src.a),qi:isImg(src.qi)?src.qi:null,ai:isImg(src.ai)?src.ai:null,ci:order.map(i=>ciOf(src)[i]),lim:src.lim||10,pts:last&&G.final3?3:isBonus(G.qi)?2:1,kind:last?"final":isBonus(G.qi)?"bonus":""};
   G.players.forEach(p=>p.ans=null);
   G.ph="read";A.stop();
   $("hQno").textContent=`第${G.qi+1}問 / 全${G.set.qs.length}問`;
-  $("hQlabel").textContent=(last?(G.cur.pts===2?"最終問題（正解で2ポイント）":"最終問題"):`第${G.qi+1}問`)+(ord?"　並べ替え問題":"");
+  $("hQlabel").textContent=(last?(G.cur.pts>1?`最終問題（得点${G.cur.pts}倍・タイム${G.cur.pts}倍）`:"最終問題"):G.cur.kind==="bonus"?`第${G.qi+1}問　ボーナス問題（得点2倍・タイム2倍）`:`第${G.qi+1}問`)+(ord?"　並べ替え問題":"");
   G.rev=0;const OL=$("hOrder");OL.classList.toggle("hide",!ord);OL.innerHTML=ord?[0,1,2,3].map(k=>`<div class="oslot"><b>${k+1}番目</b><span>？</span></div>`).join(""):"";
   $("hQtext").textContent="";const im=$("hQimg");im.classList.toggle("hide",!G.cur.qi);im.parentElement.classList.toggle("qwimg",!!G.cur.qi);if(G.cur.qi)im.src=G.cur.qi;
   $("hReveal").classList.add("hide");$("hStage").textContent="問題";$("hAnswered").textContent="";$("hTbar").style.transform="scaleX(1)";$("hTrow").classList.add("hidev");$("hSec").textContent="";
@@ -800,7 +815,7 @@ function revealQ(fast0){
     if(!G)return;const q=G.cur;G.ph="reveal";A.sfx("reveal");
     const seats=$("hSeats").children;
     if(!isOrd(q))[...$("hChoices").children].forEach((b,i)=>b.classList.add(i===q.a?"right":"dim"));
-    G.players.forEach(p=>{const ok=p.ans&&isOk(p.ans.c,q.a);if(ok){p.score+=q.pts;p.time+=p.ans.t}const s=seats[p.seat];if(s){s.classList.remove("on");s.classList.add(ok?"ok":"ng")}});
+    G.players.forEach(p=>{const ok=p.ans&&isOk(p.ans.c,q.a);if(ok){p.score+=q.pts;p.time+=p.ans.t*q.pts}const s=seats[p.seat];if(s){s.classList.remove("on");s.classList.add(ok?"ok":"ng")}});
     const cor=[...G.players.values()].filter(p=>p.ans&&isOk(p.ans.c,q.a)).sort((a,b)=>a.ans.t-b.ans.t);
     const fast=cor.slice(0,5).map(p=>[p.name,+p.ans.t.toFixed(2)]);
     const last=G.qi>=G.set.qs.length-1;
@@ -936,10 +951,12 @@ function pRender(){
   document.body.classList.toggle("pfit",!!d&&["read","open","closing","closed","drum","orev","reveal"].includes(d.ph));
   if(!d){B.innerHTML=`<div class="box"><p class="mid pulse">出題者の画面とつながるのを待っています…</p></div>`;return}
   const q=d.q,img=q&&q.img?P.imgs.get(q.img)||"":"";
-  const head=q?`<div class="qcard" style="margin-top:12px"><div class="qno">${q.pts===2?"最終問題（2ポイント）":`第${esc(d.qn)}問 / 全${esc(d.total)}問`}${isOrd(q)?"　並べ替え":""}</div><div class="qtext" style="font-size:20px">${esc(q.text)}</div>${img?`<img class="qimg" src="${img}" alt="問題画像">`:""}</div>`:"";
+  const head=q?`<div class="qcard" style="margin-top:12px"><div class="qno">${q.kind==="final"?"最終問題":`第${esc(d.qn)}問 / 全${esc(d.total)}問`}${q.kind==="bonus"?"　ボーナス問題":""}${isOrd(q)?"　並べ替え":""}</div>${q.pts>1?`<div class="mult">正解で得点${esc(q.pts)}倍・タイムも${esc(q.pts)}倍で加算</div>`:""}<div class="qtext" style="font-size:20px">${esc(q.text)}</div>${img?`<img class="qimg" src="${img}" alt="問題画像">`:""}</div>`:"";
   if(d.ph==="lobby"){B.innerHTML=`<div class="box"><p class="mid">${d.round>1?`第${esc(d.round)}ラウンド！`:"参加しました！"}</p><p class="mid pulse">まもなく第1問…</p><p class="note" style="text-align:center">現在 ${esc(d.n)}人が出場中</p></div>`;return}
   if(d.ph==="opening"||d.ph==="ready"){B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">${d.round>1?`第${esc(d.round)}ラウンド開幕！`:"いよいよ開幕！"}</p><p class="big pulse" style="font-size:clamp(36px,10vw,56px)">まもなく<br>スタート</p><p class="note">出題者の画面に注目！</p></div>`;return}
-  if(d.ph==="intro"){B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">${d.last?"泣いても笑っても":"QUESTION"}</p><p class="big" style="animation:pop .6s">${d.last?"最終問題":"第"+esc(d.intro)+"問"}</p>${d.last&&d.total?`<p class="note">ボタンの準備を！</p>`:`<p class="note">ボタンの準備を！</p>`}</div>`;return}
+  if(d.ph==="intro"){const m=+d.mult||1;
+    B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">${d.last?"泣いても笑っても":d.bonus?"チャンス到来！":"QUESTION"}</p><p class="big" style="animation:pop .6s;${d.bonus?"font-size:clamp(30px,10vw,56px);white-space:nowrap":""}">${d.last?"最終問題":d.bonus?"ボーナス問題":"第"+esc(d.intro)+"問"}</p>
+     ${m>1?`<div class="multbox"><b>正解すると得点${m}倍！</b><br>正解したときの回答タイムも${m}倍で加算されます。<br>順位に大きく響くので、速く正確に！</div>`:`<p class="note">ボタンの準備を！</p>`}</div>`;return}
   if(d.ph==="finalrev"){B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">最終結果発表中！</p><p class="big pulse" style="font-size:clamp(34px,9vw,52px)">あなたの順位は…</p><p class="note">出題者の画面に注目！ 1位の発表のあとに表示されます</p></div>`;return}
   if(d.ph==="end"){B.innerHTML=`<div class="box"><p class="mid">ゲームは終了しました</p></div>`;return}
   if(d.ph==="final"){const me=M||{s:0,t:0,r:null};const top=Array.isArray(d.top)?d.top:[];
@@ -969,9 +986,9 @@ function pRender(){
       return `<div class="oslot${di===undefined?"":" on"}${mk}" style="--k:${di===undefined?"#666":COLORS[di]}"><b>${k+1}番目</b><span>${di===undefined?"？":`<i>${di+1}</i>${esc(q.ch[di])}`}</span><small>あなた：${mine==null?"-":mine+1}</small></div>`}).join("")}</div></div>`;return}
   if(d.ph==="closing"||d.ph==="closed"||d.ph==="drum"){B.innerHTML=head+`<p class="mid">${a?`締め切り！ あなたの回答は ${fmtOrd(a.c)}`:"締め切り！（未回答）"}</p><p class="mid pulse">正解発表を待っています…</p>`+pad(false);return}
   if(d.ph==="reveal"&&isOrd(q)){const ok=a&&isOk(a.c,d.ans);const ai=d.aimg?P.imgs.get(d.aimg)||"":"";
-    B.innerHTML=`<div class="box"><p class="verdict ${ok?"ok":"ng"}">${ok?"正解！":a?"残念…":"時間切れ…"}</p><p class="mid">正解の順番<br><b>${fmtOrd(d.ans)}</b></p><p class="mid" style="font-size:15px">${d.ans.map(i=>esc(q.ch[i])).join(" → ")}</p>${a?`<p class="mid" style="font-size:15px">あなた：${fmtOrd(a.c)}</p>`:""}${ok&&a.t?`<p class="mid">${a.t.toFixed(2)}秒</p>`:""}${ai?`<img class="qimg" src="${ai}" alt="正解画像">`:""}<p class="mid">正解者 ${esc(d.nc)}人 / ${esc(d.n)}人</p></div>`;return}
+    B.innerHTML=`<div class="box"><p class="verdict ${ok?"ok":"ng"}">${ok?"正解！":a?"残念…":"時間切れ…"}</p><p class="mid">正解の順番<br><b>${fmtOrd(d.ans)}</b></p><p class="mid" style="font-size:15px">${d.ans.map(i=>esc(q.ch[i])).join(" → ")}</p>${a?`<p class="mid" style="font-size:15px">あなた：${fmtOrd(a.c)}</p>`:""}${ok?`<p class="mid">+${esc(q.pts||1)}点${a.t?`・${a.t.toFixed(2)}秒${(q.pts||1)>1?`（×${esc(q.pts)}で${(a.t*q.pts).toFixed(2)}秒加算）`:""}`:""}</p>`:""}${ai?`<img class="qimg" src="${ai}" alt="正解画像">`:""}<p class="mid">正解者 ${esc(d.nc)}人 / ${esc(d.n)}人</p></div>`;return}
   if(d.ph==="reveal"){const ok=a&&a.c===d.ans;const ai=d.aimg?P.imgs.get(d.aimg)||"":"";
-    B.innerHTML=`<div class="box"><p class="verdict ${ok?"ok":"ng"}">${ok?"正解！":a?"残念…":"時間切れ…"}</p><p class="mid">正解は ${esc(d.ans+1)}「${esc(q.ch[d.ans])}」</p>${ok&&a.t?`<p class="mid">${a.t.toFixed(2)}秒</p>`:""}${ai?`<img class="qimg" src="${ai}" alt="正解画像">`:""}<p class="mid">正解者 ${esc(d.nc)}人 / ${esc(d.n)}人</p></div>`+pad(false,i=>i===d.ans?"right":"dim");return}
+    B.innerHTML=`<div class="box"><p class="verdict ${ok?"ok":"ng"}">${ok?"正解！":a?"残念…":"時間切れ…"}</p><p class="mid">正解は ${esc(d.ans+1)}「${esc(q.ch[d.ans])}」</p>${ok?`<p class="mid">+${esc(q.pts||1)}点${a.t?`・${a.t.toFixed(2)}秒${(q.pts||1)>1?`（×${esc(q.pts)}で${(a.t*q.pts).toFixed(2)}秒加算）`:""}`:""}</p>`:""}${ai?`<img class="qimg" src="${ai}" alt="正解画像">`:""}<p class="mid">正解者 ${esc(d.nc)}人 / ${esc(d.n)}人</p></div>`+pad(false,i=>i===d.ans?"right":"dim");return}
 }
 function pAnswer(i){
   const d=P.st;if(!d||d.ph!=="open"||P.my[d.q.id]||!P.mq)return;const t=Math.min(d.q.lim,(performance.now()-P.openedAt)/1000);
