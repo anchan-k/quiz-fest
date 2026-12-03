@@ -427,7 +427,7 @@ body.hfit #hPlay>.qcard.qwimg .qvid{max-height:36vh;max-width:46vw}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.35</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.36</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -1007,10 +1007,10 @@ function startQ(){
   $("hReveal").classList.add("hide");$("hStage").textContent="問題";$("hAnswered").textContent="";$("hTbar").style.transform="scaleX(1)";$("hTrow").classList.add("hidev");$("hSec").textContent="";
   paintSeats();
   $("hChoices").classList.add("hidev");$("hChoices").classList.toggle("wimg",G.cur.ci.some(Boolean));$("hChoices").innerHTML=G.cur.c.map((o,i)=>`<div class="ch" style="--k:${COLORS[i]}"><span class="n">${i+1}</span>${G.cur.ci[i]?`<img class="chimg" src="${G.cur.ci[i]}" alt="">`:""}<span>${esc(o)}</span><span class="cnt"></span><i class="bar"></i></div>`).join("");
-  setCtrl([["すぐに回答受付",()=>openQ(),true]]);
+  setCtrl([["回答選択",()=>{clearInterval(G.typer);$("hQtext").textContent=G.cur.q;openQ()}]]);
   push({});
   let k=0;const txt=G.cur.q;clearInterval(G.typer);
-  G.typer=setInterval(()=>{k++;$("hQtext").textContent=txt.slice(0,k);if(k%3===0)A.sfx("type");if(k>=txt.length){clearInterval(G.typer);G.rt=setTimeout(openQ,300)}},80);
+  G.typer=setInterval(()=>{k++;$("hQtext").textContent=txt.slice(0,k);if(k%3===0)A.sfx("type");if(k>=txt.length){clearInterval(G.typer)}},160);
 }
 function vidStop(){clearTimeout(G&&G.vidT);if(G)G.vidOn=false;const vd=$("hQvid");if(!vd)return;try{vd.pause()}catch(e){}vd.onended=vd.onerror=null;vd.removeAttribute("src");try{vd.load()}catch(e){}vd.classList.add("hide")}
 function openQ(){
@@ -1313,7 +1313,7 @@ function pRender(){
   if(d.ph==="read"){
     if(P.typedQ!==q.id){P.typedQ=q.id;let lag=pLag(d);if(!(lag>0&&lag<3000))lag=0;P.typedStart=performance.now()-lag;P.typedN=0}
     B.innerHTML=head.replace(`<div class="qtext" style="font-size:20px">${esc(q.text)}</div>`,`<div class="qtext" style="font-size:20px" id="pQt"></div>`)+`<p class="mid pulse">問題を読み上げ中…</p>`;
-    clearInterval(P.typer);const tick=()=>{const el=$("pQt");if(!el||!P.st||P.st.ph!=="read"){clearInterval(P.typer);return}const n=Math.min(q.text.length,Math.floor((performance.now()-P.typedStart)/80)+1);if(n>P.typedN){if(Math.floor(n/3)>Math.floor(P.typedN/3))pFx("type");P.typedN=n}el.textContent=q.text.slice(0,n)};tick();P.typer=setInterval(tick,40);return}
+    clearInterval(P.typer);const tick=()=>{const el=$("pQt");if(!el||!P.st||P.st.ph!=="read"){clearInterval(P.typer);return}const n=Math.min(q.text.length,Math.floor((performance.now()-P.typedStart)/160)+1);if(n>P.typedN){if(Math.floor(n/3)>Math.floor(P.typedN/3))pFx("type");P.typedN=n}el.textContent=q.text.slice(0,n)};tick();P.typer=setInterval(tick,40);return}
   if(d.ph==="open"&&isOrd(q)&&!a){
     P.ord=P.ord||{};const sel=P.ord[q.id]||(P.ord[q.id]=[]);
     B.innerHTML=head+`<div class="trow"><div class="timer"><i id="pTbar"></i></div><b class="sec" id="pSec"></b></div><p class="mid" style="margin:6px 0" id="pOrdMsg">1番目から順にタップ</p><div class="appear">${pad(true)}</div><div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost" id="pOrdReset">やり直す</button></div>`;
