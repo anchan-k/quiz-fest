@@ -430,7 +430,7 @@ body.hfit #hPlay>.qcard.qwimg .qimg{align-self:center;margin:2px 0 8px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.37</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.38</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -797,7 +797,7 @@ const VURL=new WeakMap();const vurl=b=>{if(!(b instanceof Blob))return "";let u=
 function vidSlot(q){const v=q.qv instanceof Blob?q.qv:null;
   return `<div class="imgslot vidslot"><b>問題の動画（出題者の画面で再生）</b>${v?`<video src="${vurl(v)}" controls playsinline preload="metadata"></video><span class="note">${esc(q.qvn||"動画")}（${(v.size/1048576).toFixed(1)}MB）</span>`:`<span class="note">未設定</span>`}
    ${v?`<p class="note" style="margin:2px 0">${q.qvs instanceof Blob?`📱 回答者のスマホ用の軽い動画：作成済み（${Math.round(q.qvs.size/1024)}KB）`:`📱 回答者のスマホ用の軽い動画：まだありません`}</p>`:""}
-   <p class="note" style="margin:2px 0">回答受付（4択の表示）と同時に再生が始まり、シンキングタイムの間（通常10秒・ボーナス問題15秒・最終問題20秒）流れます。動画が流れている間は出題中のBGMは鳴りません。動画を選ぶと、回答者のスマホに送るための軽い動画（画質を落とした最大20秒）を自動で作ります。作成中はこの画面のままお待ちください。</p>
+   <p class="note" style="margin:2px 0">回答受付（4択の表示）と同時に再生が始まり、シンキングタイムの間（通常10秒・ボーナス問題15秒・最終問題20秒）流れます。動画の音と出題中のBGMは一緒に流れます。動画を選ぶと、回答者のスマホに送るための軽い動画（画質を落とした最大20秒）を自動で作ります。作成中はこの画面のままお待ちください。</p>
    <div class="row"><span class="btn ghost file">${v?"🎬 変更":"🎬 動画を選ぶ"}<input type="file" accept="video/*" data-vup="1"></span>${v&&!(q.qvs instanceof Blob)?`<button class="btn ghost" data-mkvs="1">📱 スマホ用を作る</button>`:""}${v?`<button class="btn danger" data-rmv="1">外す</button>`:""}</div></div>`}
 /* 回答者のスマホ用に、動画を小さく作り直す（360px・約300kbps・最大20秒） */
 async function vidPhone(blob,maxSec,onp){try{if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)return null;
@@ -950,7 +950,7 @@ function paintSeats(){[...$("hSeats").children].forEach(s=>s.className="seat x")
 function ranked(){return [...G.players.values()].sort((a,b)=>b.score-a.score||a.time-b.time)}
 function push(extra,noMe){G.seq++;const q=G.cur;
   const st={type:"st",gid:G.gid,seq:G.seq,ph:G.ph,qn:G.qi+1,total:G.set.qs.length,n:G.players.size,at:Date.now(),...extra};
-  if(G.ph==="open"&&(G.snd||G.vidOn))st.hm=1;
+  if(G.ph==="open"&&G.snd)st.hm=1;
   if(G.lb&&G.lb.k==="mid"&&!["reveal","closed"].includes(G.ph))G.lb=null;
   if(G.lb)st.lb={qi:G.lb.qi,k:G.lb.k,n:G.lb.n,start:G.lb.start,done:G.lb.done,pend:G.lb.pend,rows:G.lb.rows.slice(0,30)};
   if(q&&G.ph!=="lobby"&&G.ph!=="final"&&G.ph!=="end"){st.q={vid:!!q.qv,vn:G.vidMeta&&G.vidMeta[q.id]?G.vidMeta[q.id].n:0,id:q.id,type:q.type,text:q.q,ch:q.c,img:q.qi?q.id+"-q":null,lim:q.lim,pts:q.pts,kind:q.kind||""};if(q.ci&&q.ci.some(Boolean))st.q.cimg=q.ci.map((c,k)=>c?q.id+"-c"+(q.ord?q.ord[k]:k):null);if(extra.ans!==undefined&&q.ai)st.aimg=q.id+"-a"}
@@ -1038,10 +1038,10 @@ function startQ(){
   $("hReveal").classList.add("hide");$("hStage").textContent="問題";$("hAnswered").textContent="";$("hTbar").style.transform="scaleX(1)";$("hTrow").classList.add("hidev");$("hSec").textContent="";
   paintSeats();
   $("hChoices").classList.add("hidev");$("hChoices").classList.toggle("wimg",G.cur.ci.some(Boolean));$("hChoices").innerHTML=G.cur.c.map((o,i)=>`<div class="ch" style="--k:${COLORS[i]}"><span class="n">${i+1}</span>${G.cur.ci[i]?`<img class="chimg" src="${G.cur.ci[i]}" alt="">`:""}<span>${esc(o)}</span><span class="cnt"></span><i class="bar"></i></div>`).join("");
-  setCtrl([["回答選択",()=>{clearInterval(G.typer);$("hQtext").textContent=G.cur.q;openQ()}]]);
+  setCtrl([["すぐに回答受付",()=>openQ(),true]]);
   push({});
   let k=0;const txt=G.cur.q;clearInterval(G.typer);
-  G.typer=setInterval(()=>{k++;$("hQtext").textContent=txt.slice(0,k);if(k%3===0)A.sfx("type");if(k>=txt.length){clearInterval(G.typer)}},160);
+  G.typer=setInterval(()=>{k++;$("hQtext").textContent=txt.slice(0,k);if(k%3===0)A.sfx("type");if(k>=txt.length){clearInterval(G.typer);G.rt=setTimeout(openQ,1000)}},100);
 }
 function vidStop(){clearTimeout(G&&G.vidT);if(G)G.vidOn=false;const vd=$("hQvid");if(!vd)return;try{vd.pause()}catch(e){}vd.onended=vd.onerror=null;vd.removeAttribute("src");try{vd.load()}catch(e){}vd.classList.add("hide")}
 function openQ(){
@@ -1049,10 +1049,10 @@ function openQ(){
   $("hChoices").classList.remove("hidev");$("hChoices").classList.add("appear");setTimeout(()=>$("hChoices").classList.remove("appear"),600);$("hTrow").classList.remove("hidev");$("hSec").textContent=G.cur.lim;
   G.ph="open";G.openAt=performance.now();
   const slot=G.cur.kind==="final"?"final":G.cur.kind==="bonus"?"bonus":"normal";
-  if(G.cur.qv){A.stop();G.snd=null;A.sfx("open");const vd=$("hQvid");G.vidOn=true;vd.muted=!A.on;try{vd.currentTime=0}catch(e){}
+  if(G.cur.qv){const vd=$("hQvid");G.vidOn=true;vd.muted=!A.on;try{vd.currentTime=0}catch(e){}
     const pr=vd.play();if(pr&&pr.catch)pr.catch(()=>{vd.muted=true;vd.play().catch(()=>{})});
     clearTimeout(G.vidT);G.vidT=setTimeout(()=>{try{vd.pause()}catch(e){}if(G)G.vidOn=false},(G.cur.lim||10)*1000)}
-  else if(SND.has(slot)){A.stop();SND.play(slot,G.cur.lim);G.snd=slot}else{G.snd=null;A.sfx("open");setTimeout(()=>G&&G.ph==="open"&&A.play("think"),300)}
+  if(SND.has(slot)){A.stop();SND.play(slot,G.cur.lim);G.snd=slot}else{G.snd=null;A.sfx("open");setTimeout(()=>G&&G.ph==="open"&&A.play("think"),300)}
   const q=G.cur;
   G.players.forEach(p=>{if(p.human)return;p.cpu=null;if(Math.random()<.03)return;const pc=Math.max(.12,Math.min(.97,p.skill+rnd(-.12,.08)));
     const ok=Math.random()<pc;const t=ok?rnd(.7,2.2)+(1-p.skill)*rnd(1,5):rnd(2,q.lim);
@@ -1354,7 +1354,7 @@ function pRender0(){
   if(d.ph==="read"){
     if(P.typedQ!==q.id){P.typedQ=q.id;let lag=pLag(d);if(!(lag>0&&lag<3000))lag=0;P.typedStart=performance.now()-lag;P.typedN=0}
     B.innerHTML=head.replace(`<div class="qtext" style="font-size:20px">${esc(q.text)}</div>`,`<div class="qtext" style="font-size:20px" id="pQt"></div>`)+`<p class="mid pulse">問題を読み上げ中…</p>`;
-    clearInterval(P.typer);const tick=()=>{const el=$("pQt");if(!el||!P.st||P.st.ph!=="read"){clearInterval(P.typer);return}const n=Math.min(q.text.length,Math.floor((performance.now()-P.typedStart)/160)+1);if(n>P.typedN){if(Math.floor(n/3)>Math.floor(P.typedN/3))pFx("type");P.typedN=n}el.textContent=q.text.slice(0,n)};tick();P.typer=setInterval(tick,40);return}
+    clearInterval(P.typer);const tick=()=>{const el=$("pQt");if(!el||!P.st||P.st.ph!=="read"){clearInterval(P.typer);return}const n=Math.min(q.text.length,Math.floor((performance.now()-P.typedStart)/100)+1);if(n>P.typedN){if(Math.floor(n/3)>Math.floor(P.typedN/3))pFx("type");P.typedN=n}el.textContent=q.text.slice(0,n)};tick();P.typer=setInterval(tick,40);return}
   if(d.ph==="open"&&isOrd(q)&&!a){
     P.ord=P.ord||{};const sel=P.ord[q.id]||(P.ord[q.id]=[]);
     B.innerHTML=head+`<div class="trow"><div class="timer"><i id="pTbar"></i></div><b class="sec" id="pSec"></b></div><p class="mid" style="margin:6px 0" id="pOrdMsg">1番目から順にタップ</p><div class="appear">${pad(true)}</div><div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost" id="pOrdReset">やり直す</button></div>`;
