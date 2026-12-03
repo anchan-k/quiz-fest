@@ -328,9 +328,6 @@ body.hfit #hPlay>.qcard.qwimg .qvid{max-height:36vh;max-width:46vw}
 body.hfit #hPlay>.qcard.qwimg{display:flex;flex-direction:column;align-items:stretch}
 body.hfit #hPlay>.qcard.qwimg .qimg{align-self:center;margin:2px 0 8px}
 .pvid{display:block;width:100%;max-height:30vh;object-fit:contain;background:#000;border-radius:10px;margin:6px 0}
-.ov .t2.exb{font-size:clamp(27px,5.1vw,45px)}.ov .t2.exs{font-size:clamp(24px,3.6vw,39px)}
-.multbox.big15{max-width:420px;font-size:22px}.multbox.big15 b{font-size:clamp(22px,7vw,30px);white-space:nowrap}
-.ov .ovin:has(.exb){padding-bottom:90px}
 </style>
 </head>
 <body>
@@ -433,7 +430,7 @@ body.hfit #hPlay>.qcard.qwimg .qimg{align-self:center;margin:2px 0 8px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.39</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.40</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -1018,8 +1015,8 @@ function nextQ(){SND.stopAll();vidStop();G.lbShown=false;G.lb=null;clearTimeout(
   G.ph="intro";G.skip=false;A.stop();setCtrl([]);$("hReveal").classList.add("hide");
   const mult=last&&G.final3?3:bon?2:1;
   G.cur=null;push({intro:G.qi+1,last,bonus:bon,mult});
-  ovShow(last?`<div class="beams"></div><div class="ovin"><p class="t2">泣いても笑っても</p><div class="t1">最終問題</div>${mult>1?`<p class="t2 exb">正解で得点${mult}倍！</p><p class="t2 exs">回答タイムも${mult}倍で加算</p>`:""}</div>`:
-    bon?`<div class="beams"></div><div class="ovin"><p class="t2">チャンス到来！</p><div class="t1 bonus">ボーナス問題</div><p class="t2 exb">正解で得点2倍！</p><p class="t2 exs">回答タイムも2倍で加算</p></div>`:
+  ovShow(last?`<div class="beams"></div><div class="ovin"><p class="t2">泣いても笑っても</p><div class="t1">最終問題</div>${mult>1?`<p class="t2">正解で得点${mult}倍！</p><p class="t2" style="font-size:clamp(16px,2.4vw,26px)">回答タイムも${mult}倍で加算</p>`:""}</div>`:
+    bon?`<div class="beams"></div><div class="ovin"><p class="t2">チャンス到来！</p><div class="t1 bonus">ボーナス問題</div><p class="t2">正解で得点2倍！</p><p class="t2" style="font-size:clamp(16px,2.4vw,26px)">回答タイムも2倍で加算</p></div>`:
     `<div class="ovin"><p class="t2">QUESTION</p><div class="t1">第${G.qi+1}問</div></div>`);
   if(bon)confetti(50);
   if(last){A.sfx("roll");setTimeout(()=>G&&G.ph==="intro"&&A.sfx("q"),1500)}else if(bon)A.sfx("bonus");else A.sfx("q");
@@ -1343,7 +1340,7 @@ function pRender0(){
   if(d.ph==="opening"||d.ph==="ready"){B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">${d.round>1?`第${esc(d.round)}ラウンド開幕！`:"いよいよ開幕！"}</p><p class="big pulse" style="font-size:clamp(36px,10vw,56px)">まもなく<br>スタート</p><p class="note">出題者の画面に注目！</p></div>`;return}
   if(d.ph==="intro"){const m=+d.mult||1;
     B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">${d.last?"泣いても笑っても":d.bonus?"チャンス到来！":"QUESTION"}</p><p class="big" style="animation:pop .6s;${d.bonus?"font-size:clamp(30px,10vw,56px);white-space:nowrap":""}">${d.last?"最終問題":d.bonus?"ボーナス問題":"第"+esc(d.intro)+"問"}</p>
-     ${m>1?`<div class="multbox big15"><b>正解すると得点${m}倍！</b><br>正解したときの回答タイムも${m}倍で加算されます。<br>順位に大きく響くので、速く正確に！</div>`:`<p class="note">ボタンの準備を！</p>`}</div>`;return}
+     ${m>1?`<div class="multbox"><b>正解で得点${m}倍！</b><br>回答タイムも${m}倍で加算</div>`:`<p class="note">ボタンの準備を！</p>`}</div>`;return}
   if(d.lb&&(d.ph==="finalrev"||((d.ph==="reveal"||d.ph==="closed")&&d.lb.k==="mid"&&(d.lb.qi==null||d.lb.qi===d.qn-1)))){pLb(d,M,B);return}
   if(d.ph==="finalrev"){B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">最終結果発表</p><p class="big pulse" style="font-size:clamp(34px,9vw,52px)">まもなく<br>発表！</p><p class="note">出題者の画面に注目！</p></div>`;return}
   if(d.ph==="end"){B.innerHTML=`<div class="box"><p class="mid">ゲームは終了しました</p></div>`;return}
