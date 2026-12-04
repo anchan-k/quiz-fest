@@ -371,8 +371,7 @@ body.hfit #hPlay>.qcard.qwimg .qimg{align-self:center;margin:2px 0 8px}
   <button class="btn ghost" id="suBack">← 戻る</button>
   <h2 id="suTitle"></h2>
   <div class="box" style="display:grid;gap:12px">
-    <div><label for="suCpu">CPU出場者（ひな壇を埋める架空の人）</label>
-      <select id="suCpu"><option value="0">なし（参加者だけ）</option><option value="20">20人</option><option value="50">50人</option><option value="100">100人</option><option value="199" selected>200席まで埋める</option></select></div>
+    <input type="hidden" id="suCpu" value="0">
     <div><label for="suNum">出題数</label>
       <select id="suNum"><option value="5">5問</option><option value="10" selected>10問</option><option value="15">15問</option><option value="20">20問</option><option value="0">セットの全問題</option></select><p class="note" id="suInfo" style="margin:4px 0 0"></p></div>
     <label class="row" style="gap:8px"><input type="checkbox" id="suShuf" checked style="width:22px;height:22px"> 選択肢の順番をシャッフル</label>
@@ -430,7 +429,7 @@ body.hfit #hPlay>.qcard.qwimg .qimg{align-self:center;margin:2px 0 8px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.41</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.42</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -627,7 +626,7 @@ function rulesShow(){if(!G)return;const m=[];if(G.bonus)m.push("ボーナス問�
 function rulesHide(){$("rulesBox").classList.add("hide")}
 $("rulesBack").onclick=rulesHide;
 $("lbClose").onclick=()=>{$("modal").classList.add("hide");if(G&&G.lbRun){G.lbRun=0;G.skip=true;ovHide();
-  if(G.lb&&G.lb.k==="mid"&&!G.lb.done){const top=ranked().slice(0,G.lb.n);for(let i=G.lb.shown-1;i>=0;i--){const p=top[i];G.lb.rows.unshift([i+1,p.name+(p.human?"":"（CPU）"),p.score,+p.time.toFixed(1)])}G.lb.shown=0;G.lb.done=true;G.lbShown=true;push({})}}};
+  if(G.lb&&G.lb.k==="mid"&&!G.lb.done){const top=ranked().slice(0,G.lb.n);for(let i=G.lb.shown-1;i>=0;i--){const p=top[i];G.lb.rows.unshift([i+1,p.name+(p.human?"":"（CPU）"),p.score,+p.time.toFixed(1)])}G.lb.shown=0;G.lb.done=true;G.lbShown=true;push({})}afterLb()}};
 {const sync=()=>{const on=!$("host").classList.contains("hide")&&!$("hPlay").classList.contains("hide");document.body.classList.toggle("hfit",on);$("hPlay").classList.toggle("rev",!$("hReveal").classList.contains("hide"))};
  const mo=new MutationObserver(sync);["host","hPlay","hReveal"].forEach(id=>mo.observe($(id),{attributes:true,attributeFilter:["class"]}))}
 $("modal").onclick=e=>{if(e.target.id==="modal")$("modal").classList.add("hide")};
@@ -913,10 +912,10 @@ async function connectHost(){
   const file=location.protocol==="file:";
   $("roomMsg").textContent=file?"パソコン内のファイルを直接開いています。スマホから参加するには、ネット上に置いたURLでこのページを開いてください。":"参加受付の準備中…";
   const ok=await loadMqtt();if(!G)return;
-  if(!ok){$("roomMsg").textContent="通信部品を読み込めませんでした（CPU出場者とだけ遊べます）。ブラウザで開くか、インターネット接続を確認してください。";return}
+  if(!ok){$("roomMsg").textContent="通信部品を読み込めませんでした。ブラウザで開くか、インターネット接続を確認してください。";return}
   let cl=null,bi=0;
   for(;bi<BROKERS.length;bi++){cl=await connectBroker(bi);if(!G){try{cl&&cl.end(true)}catch(e){}return}if(cl)break}
-  if(!cl){$("roomMsg").textContent="通信サーバーにつながりませんでした（CPU出場者とだけ遊べます）。ネット接続を確認して、受付をやり直してください。";return}
+  if(!cl){$("roomMsg").textContent="通信サーバーにつながりませんでした。ネット接続を確認して、受付をやり直してください。";return}
   G.mq=cl;G.bi=bi;G.T="qf26/"+G.code;G.imgSent=new Set();
   const sub=()=>{try{cl.subscribe(G.T+"/up",{qos:1})}catch(e){}};sub();
   cl.on("connect",()=>{if(!G||G.mq!==cl)return;sub();republish();if(!file)$("roomMsg").textContent="参加受付中です"});
@@ -1134,7 +1133,8 @@ function revealQ(fast0){
      <p class="mid">正解者 <span class="big">${cor.length}</span> 人 / ${G.players.size}人</p>
      ${fast.length?`<p style="margin:12px 0 0;font-weight:800">早押しトップ5</p><ol class="list">${fast.map((f,i)=>`<li><span class="r">${i+1}</span><span>${esc(f[0])}</span><span class="t">${f[1].toFixed(2)}秒</span></li>`).join("")}</ol>`:""}`;
     R.classList.remove("hide");R.scrollIntoView({behavior:"smooth",block:"nearest"});
-    setCtrl(last?[["途中順位",()=>openLb(),true],["最終結果を発表",()=>finalG()]]:[["途中順位",()=>openLb(),true],["次の問題へ",()=>nextQ()]]);
+    G.revCtrl=last?[["途中順位",()=>openLb(),true],["最終結果を発表",()=>finalG()]]:[["途中順位",()=>openLb(),true],["次の問題へ",()=>nextQ()]];
+    if(!last&&G.bonus&&isBonus(G.qi)&&!G.lbShown)setCtrl([["途中順位を発表",()=>openLb()]]);else setCtrl(G.revCtrl);
     push({counts:G.counts,ans:q.a,nc:cor.length,fast});
   },fast0?0:cust?250:1600);
 }
@@ -1153,8 +1153,9 @@ async function midLb(){
     const li=$("lbList").querySelector(`li[data-r="${i}"]`);if(!li)return;li.style.opacity="1";li.style.animation="pop .4s";li.querySelector(".nm").textContent=nm(p);li.querySelector(".t").textContent=`${p.score}点・${p.time.toFixed(1)}秒`;li.scrollIntoView({block:"nearest"})};
   A.sfx("roll");await sleep(850);if(!alive())return;
   for(let i=top.length-1;i>=0;i--){fill(i);A.sfx(i===0?"ok":"count");await sleep(650);if(!alive())return}
-  G.lbRun=0;G.skip=false
+  G.lbRun=0;G.skip=false;afterLb()
 }
+function afterLb(){if(G&&G.ph==="reveal"&&G.revCtrl)setCtrl(G.revCtrl)}
 $("urlSet").onclick=()=>{const v=$("urlIn").value.trim().split("#")[0];if(!usable(v)||/\s/.test(v)){$("urlIn").focus();return}LS.set("joinBase",v);G&&showCode()};
 $("hRankBtn").onclick=()=>G&&G.players&&G.players.size&&openLb();
 $("bgmBtn").onclick=()=>{A.init();$("bgmBtn").textContent=A.toggle()?"BGM オン":"BGM オフ"};
@@ -1409,7 +1410,7 @@ function pAnswer(i){
   const jc=joinCode();if(jc){startPlayer(jc.c,jc.b);return}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   await IDB.open();loadSets();SND.load().then(renderSnd).catch(()=>renderSnd());
-  if(location.protocol==="file:")$("homeMsg").textContent="いまはパソコン内のファイルとして開いています。問題作りとCPU対戦はできますが、スマホから参加してもらうにはネット上に置いたURLで開いてください。";
+  if(location.protocol==="file:")$("homeMsg").textContent="いまはパソコン内のファイルとして開いています。問題作りはできますが、スマホから参加してもらうにはネット上に置いたURLで開いてください。";
 })();
 }
 </script>
