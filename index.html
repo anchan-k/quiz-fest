@@ -328,6 +328,7 @@ body.hfit #hPlay>.qcard.qwimg .qvid{max-height:36vh;max-width:46vw}
 body.hfit #hPlay>.qcard.qwimg{display:flex;flex-direction:column;align-items:stretch}
 body.hfit #hPlay>.qcard.qwimg .qimg{align-self:center;margin:2px 0 8px}
 .pvid{display:block;width:100%;max-height:30vh;object-fit:contain;background:#000;border-radius:10px;margin:6px 0}
+#hPlay>.stage{display:none!important}
 </style>
 </head>
 <body>
@@ -429,7 +430,7 @@ body.hfit #hPlay>.qcard.qwimg .qimg{align-self:center;margin:2px 0 8px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.43</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.44</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -963,12 +964,12 @@ function push(extra,noMe){G.seq++;const q=G.cur;
   G.lastSt=st;
   if(G.ph==="reveal"||G.ph==="final"){G.rk=new Map();ranked().forEach((p,i)=>G.rk.set(p.key,i+1))}
   if(!G.mq)return;
-  if(st.q&&st.q.img&&!G.imgSent.has(st.q.img)){pub("/img/"+st.q.img,{d:q.qi},true);G.imgSent.add(st.q.img)}
-  if(st.q&&st.q.cimg)st.q.cimg.forEach((id,k)=>{if(id&&!G.imgSent.has(id)){pub("/img/"+id,{d:q.ci[k]},true);G.imgSent.add(id)}});
-  if(st.aimg&&!G.imgSent.has(st.aimg)){pub("/img/"+st.aimg,{d:q.ai},true);G.imgSent.add(st.aimg)}
+  if(st.q&&st.q.img)sendImg(st.q.img,q.qi,true);
+  if(st.q&&st.q.cimg)st.q.cimg.forEach((id,k)=>{if(id)sendImg(id,q.ci[k],true)});
+  if(st.aimg)sendImg(st.aimg,q.ai,true);
   pub("/st",st,true);
   if(!noMe)G.players.forEach(p=>{if(p.human)sendMe(p)})}
-function republish(){if(!G||!G.mq||!G.lastSt)return;pub("/st",G.lastSt,true);G.players.forEach(p=>{if(p.human)sendMe(p)})}
+function republish(){if(!G||!G.mq||!G.lastSt)return;pub("/st",G.lastSt,true);imgPump();G.players.forEach(p=>{if(p.human)sendMe(p)})}
 
 /* ===== 開幕演出・出題前のタイトルコール ===== */
 const sleep=ms=>new Promise(r=>{const t0=Date.now();const iv=setInterval(()=>{if(!G||G.skip||Date.now()-t0>=ms){clearInterval(iv);r()}},40)});
@@ -981,9 +982,20 @@ async function preVids(){if(!G||!G.set)return;G.vidMeta=G.vidMeta||{};const gs=S
   for(let i=0;i<G.set.qs.length;i++){const src=G.set.qs[i];if(!(src.qvs instanceof Blob))continue;const id="q"+i+"_"+gs;if(G.vidMeta[id])continue;
     const s64=await b64of(src.qvs);if(!s64||!G||!G.mq)continue;const C=120000,n=Math.ceil(s64.length/C),t=src.qvs.type||"video/mp4";
     for(let k=0;k<n;k++)pub("/img/"+id+"-v"+k,{v:s64.slice(k*C,(k+1)*C),i:k,n,t},true);G.vidMeta[id]={n,t}}}
+/* 画像は小さくしてから1枚ずつ順番に送る（大きな画像を一度に送ると中継サーバーに落とされて届かないことがあるため） */
+const shrinkData=(d,max,q)=>new Promise(r=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width||1,im.height||1));if(s>=1&&d.length<110000){r(d);return}
+  try{const c=document.createElement("canvas");c.width=Math.max(1,im.width*s|0);c.height=Math.max(1,im.height*s|0);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);let o=c.toDataURL("image/jpeg",q);if(o.length>180000)o=c.toDataURL("image/jpeg",.55);r(o)}catch(e){r(d)}};im.onerror=()=>r(d);im.src=d});
+function sendImg(id,d,prio){if(!G||!isImg(d))return;G.imgOk=G.imgOk||new Set();G.imgQ=G.imgQ||[];G.imgSent=G.imgSent||new Set();if(G.imgOk.has(id))return;G.imgSent.add(id);
+  const i=G.imgQ.findIndex(x=>x.id===id);if(i>=0){if(!prio)return;G.imgQ.splice(i,1)}const item={id,d};if(prio)G.imgQ.unshift(item);else G.imgQ.push(item);imgPump()}
+async function imgPump(){if(!G||G.imgBusy)return;G.imgBusy=true;const g=G;
+  try{while(g===G&&g.imgQ.length){if(!g.mq||!g.mq.connected){await sleep(1000);continue}const it=g.imgQ.shift();if(g.imgOk.has(it.id))continue;
+    const small=await shrinkData(it.d,720,.72);
+    await new Promise(res=>{let done=false;const fin=ok=>{if(done)return;done=true;if(ok)g.imgOk.add(it.id);else if(g===G)g.imgQ.push(it);res()};
+      try{g.mq.publish(g.T+"/img/"+it.id,JSON.stringify({d:small}),{qos:1,retain:true},err=>fin(!err))}catch(e){fin(false)}setTimeout(()=>fin(false),15000)});
+    await sleep(150)}}finally{g.imgBusy=false}}
 function preImgs(){if(!G||!G.mq||!G.set)return;G.imgSent=G.imgSent||new Set();const gs=String(G.gid).slice(0,6);preVids().catch(()=>{});
   G.set.qs.forEach(src=>{if(src.qv instanceof Blob&&typeof src.qva!=="boolean")hasAudio(src.qv).then(h=>{if(typeof src.qva!=="boolean")src.qva=h})});
-  G.set.qs.forEach((src,i)=>{const id="q"+i+"_"+gs;const put=(k,d)=>{if(isImg(d)&&!G.imgSent.has(k)){pub("/img/"+k,{d},true);G.imgSent.add(k)}};
+  G.set.qs.forEach((src,i)=>{const id="q"+i+"_"+gs;const put=(k,d)=>sendImg(k,d,false);
     put(id+"-q",src.qi);put(id+"-a",src.ai);ciOf(src).forEach((c,j)=>put(id+"-c"+j,c))})}
 async function opening(){
   G.ph="opening";G.skip=false;A.stop();SND.stopAll();push({round:G.round||1});setTimeout(preImgs,300);
@@ -1214,7 +1226,7 @@ $("nxGo").onclick=()=>{const r=nxPool();if(!r||!G)return;const n=+$("nxNum").val
   G.asked=G.asked||{};G.asked[id]=G.asked[id]||new Set();if(!r.rest.length)G.asked[id]=new Set();pick.forEach(q=>G.asked[id].add(q.id));
   G.set={...r.s0,qs:pick};G.setId=id;G.round=(G.round||1)+1;$("nextModal").classList.add("hide");replay($("nxKeep").checked)};
 function replay(keepScore){SND.stopAll();if(G){G.lb=null;clearTimeout(G.autoT)}const keep=[...G.players.values()].filter(p=>p.human);G.players=new Map();G.seatN=0;keep.forEach(p=>{if(!keepScore){p.score=0;p.time=0}p.ans=null;p.seat=G.seatN++;G.players.set(p.key,p)});
-  G.ph="lobby";G.qi=-1;G.cur=null;G.cpuAdded=false;G.gid=uid();G.rk=null;G.imgSent=new Set();$("hFinal").classList.add("hide");$("hLobby").classList.remove("hide");renderNames();$("hQno").textContent=`第${G.round||1}ラウンド：${G.set.title||""}（${G.set.qs.length}問）`;
+  G.ph="lobby";G.qi=-1;G.cur=null;G.cpuAdded=false;G.gid=uid();G.rk=null;G.imgSent=new Set();G.imgOk=new Set();G.imgQ=[];$("hFinal").classList.add("hide");$("hLobby").classList.remove("hide");renderNames();$("hQno").textContent=`第${G.round||1}ラウンド：${G.set.title||""}（${G.set.qs.length}問）`;
   if((G.round||1)>1){$("hLobby").classList.add("hide");push({round:G.round});opening();return}
   setCtrl([["第1問へ",()=>{rulesHide();nextQ()}],["回答者ルール説明",()=>rulesShow()]]);if(SND.has("entry")){A.stop();SND.play("entry",0,true)}else A.play("lobby");push({round:G.round||1})}
 function quitG(){if(!G)return;A.stop();SND.stopAll(true);clearInterval(G.typer);clearTimeout(G.rt);cancelAnimationFrame(G.timerRaf);
