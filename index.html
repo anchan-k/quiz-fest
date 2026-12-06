@@ -329,6 +329,20 @@ body.hfit #hPlay>.qcard.qwimg{display:flex;flex-direction:column;align-items:str
 body.hfit #hPlay>.qcard.qwimg .qimg{align-self:center;margin:2px 0 8px}
 .pvid{display:block;width:100%;max-height:30vh;object-fit:contain;background:#000;border-radius:10px;margin:6px 0}
 #hPlay>.stage{display:none!important}
+.arow{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px auto 0;max-width:100%}
+.arow .qimg{margin:0!important;float:none!important;min-width:0;flex:0 1 auto}
+.arow .tip{flex:0 1 340px;min-width:150px;text-align:left;background:#fff8e1;color:#4a3000;border:3px solid #f3c34a;border-radius:14px;padding:8px 14px;box-shadow:0 4px 14px #0003}
+.arow .tip b{display:block;font-size:14px;color:#c27c00;margin-bottom:2px;letter-spacing:.05em}
+.arow .tip p{margin:0;font-size:clamp(17px,2.1vw,26px);font-weight:800;line-height:1.4;word-break:break-all}
+body.hfit #hReveal .arow{margin:4px auto}
+body.hfit #hReveal .arow .qimg{max-width:46%;max-height:24vh}
+#pBody .arow{gap:8px;margin:6px auto}
+#pBody .arow .qimg{max-width:46%}
+#pBody .arow .tip{flex:1 1 0;min-width:0;padding:6px 10px;border-width:2px}
+#pBody .arow .tip b{font-size:11px}
+#pBody .arow .tip p{font-size:14px}
+.tiped{margin:10px 0}
+.tiped input{width:100%}
 </style>
 </head>
 <body>
@@ -337,7 +351,7 @@ body.hfit #hPlay>.qcard.qwimg .qimg{align-self:center;margin:2px 0 8px}
 <section id="home">
   <h1>大忘年会クイズ大会</h1>
   <p class="msg" id="homeMsg"></p>
-  <div class="row"><button class="btn" id="newSet">＋ 問題セットを作る</button><span class="btn ghost file">セットを読み込む<input type="file" id="impFile" accept="application/json,.json"></span><button class="btn ghost" id="bkOpen">🗂 バックアップから復元</button></div>
+  <div class="row"><button class="btn" id="newSet">＋ 問題セットを作る</button><span class="btn ghost file">セットを読み込む<input type="file" id="impFile" accept="application/json,.json"></span><button class="btn ghost" id="bkOpen">🗂 バックアップから復元</button><button class="btn ghost" id="impOpen">📥 他のアプリから問題を取り込む</button></div>
   <div class="box gen" style="margin-top:14px">
     <b>✨ テーマから問題を自動生成（10問）</b>
     <div class="row" style="margin-top:8px"><input type="text" id="genTheme" maxlength="40" style="flex:1;min-width:180px" placeholder="例：日本の城、昭和の流行、会社の忘年会あるある"><button class="btn" id="genGo">10問つくる</button></div>
@@ -430,7 +444,7 @@ body.hfit #hPlay>.qcard.qwimg .qimg{align-self:center;margin:2px 0 8px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.44.1</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.46</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -442,6 +456,9 @@ body.hfit #hPlay>.qcard.qwimg .qimg{align-self:center;margin:2px 0 8px}
   <p class="note" id="nxInfo" style="margin:4px 0 0"></p>
   <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="nxKeep" style="width:22px;height:22px"> 得点を引き継ぐ（チェックなしなら0点から）</label>
   <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn ghost" id="nxCancel">やめる</button><button class="btn" id="nxGo">このセットで始める</button></div></div></div>
+<div class="modal hide" id="impBox"><div><h2 style="margin-top:0">他のアプリから問題を取り込む</h2>
+  <p class="note" style="margin:0 0 8px">このブラウザで使っている別のクイズアプリ（同じアドレスの仲間）に保存された問題セットを、このアプリにコピーします。元のアプリの問題は消えません。画像・動画もそのままコピーされます。</p>
+  <div id="impList"></div><button class="btn wide" id="impClose">閉じる</button></div></div>
 <div class="modal hide" id="bkBox"><div><h2 style="margin-top:0">バックアップから復元</h2>
   <p class="note" style="margin:0 0 8px">問題セットを保存・削除するたびに、別の場所へ自動でコピーを残しています（1日1回の自動バックアップも）。復元しても今あるセットは消えません。</p>
   <ol class="list bklist" id="bkList"></ol><button class="btn wide" id="bkClose">閉じる</button></div></div>
@@ -475,6 +492,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const uid=()=>Math.random().toString(36).slice(2,10);
+const DBN="quizfest";
 const isImg=s=>typeof s==="string"&&/^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
 const show=id=>{["home","editor","setup","host","player"].forEach(s=>$(s).classList.toggle("hide",s!==id));window.scrollTo({top:0})};
 let mqP=null;
@@ -571,7 +589,7 @@ const TR={
 /* ===== 保存（このブラウザのIndexedDB） ===== */
 function warnBar(t){let b=document.getElementById("warnBar");if(!t){if(b)b.remove();return}if(!b){b=document.createElement("div");b.id="warnBar";b.setAttribute("role","alert");document.body.prepend(b)}b.textContent=t}
 const IDB={db:null,mem:new Map(),
- open(){return new Promise(r=>{try{const q=indexedDB.open("quizfest",2);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains("sets"))d.createObjectStore("sets",{keyPath:"id"});if(!d.objectStoreNames.contains("audio"))d.createObjectStore("audio")};
+ open(){return new Promise(r=>{try{const q=indexedDB.open(DBN,2);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains("sets"))d.createObjectStore("sets",{keyPath:"id"});if(!d.objectStoreNames.contains("audio"))d.createObjectStore("audio")};
   q.onblocked=()=>warnBar("古いバージョンの「大忘年会クイズ大会」が別のタブで開いているため、保存した問題を読み込めません。ほかのタブのクイズ画面を閉じると自動で読み込みます（問題は消えていません）。");
   q.onsuccess=()=>{this.db=q.result;warnBar("");this.db.onversionchange=()=>{try{this.db.close()}catch(e){}this.db=null;warnBar("アプリが新しいバージョンに更新されました。このページを再読み込みしてください（保存した問題は消えません）。")};r()};
   q.onerror=()=>{warnBar("このブラウザでは問題を保存できません（プライベートモードやアプリ内ブラウザの可能性）。作った問題はページを閉じると消えるので、Safari や Chrome で開くか「書き出し」で保存してください。");r()}}catch(e){warnBar("このブラウザでは問題を保存できません。");r()}})},
@@ -647,6 +665,21 @@ const isOk=(c,a)=>Array.isArray(a)?Array.isArray(c)&&c.length===a.length&&c.ever
 const isPerm=c=>Array.isArray(c)&&c.length===4&&[0,1,2,3].every(i=>c.includes(i));
 const fmtOrd=c=>Array.isArray(c)?c.map(i=>i+1).join(" → "):String(c+1);
 const ciOf=q=>[0,1,2,3].map(i=>Array.isArray(q.ci)&&isImg(q.ci[i])?q.ci[i]:null);
+/* ===== 同じアドレスの別のクイズアプリ（quiz-fest など）から問題を取り込む ===== */
+const APPS=[["quizfest","最初のアプリ（…/quiz-fest/）"],["quizfest2","2つ目のアプリ（…/quiz-fest2/）"],["quizfest3","EO Hokkaido 1（…/eo-hokkaido-quiz/）"],["quizfest4","EO Hokkaido 2（…/eo-hokkaido-quiz2/）"]];
+async function otherSets(){let names=null;try{if(indexedDB.databases)names=(await indexedDB.databases()).map(d=>d.name)}catch(e){}
+  const out=[];for(const [db,label] of APPS){if(db===DBN)continue;if(names&&!names.includes(db))continue;
+    const sets=await new Promise(r=>{try{const q=indexedDB.open(db);q.onupgradeneeded=()=>{try{q.transaction.abort()}catch(e){}};q.onsuccess=()=>{const d=q.result;try{if(!d.objectStoreNames.contains("sets")){d.close();r([]);return}const g=d.transaction("sets").objectStore("sets").getAll();g.onsuccess=()=>{d.close();r(g.result||[])};g.onerror=()=>{d.close();r([])}}catch(e){try{d.close()}catch(_){}r([])}};q.onerror=()=>r([]);q.onblocked=()=>r([])}catch(e){r([])}});
+    const real=sets.filter(x=>x&&x.id&&Array.isArray(x.qs)&&x.qs.length&&!x.practice);if(real.length)out.push({db,label,sets:real})}return out}
+async function impShow(){$("impList").innerHTML=`<p class="note">読み込み中…</p>`;$("impBox").classList.remove("hide");const L=await otherSets();IMP=L;const have=new Set(SETS.map(s=>s.id));
+  $("impList").innerHTML=L.length?L.map((g,gi)=>`<h3 style="margin:10px 0 4px;font-size:16px">${esc(g.label)}</h3><ol class="list bklist">${g.sets.map((x,si)=>`<li><div><b>${esc(x.title||"無題のセット")}</b>（${x.qs.length}問）</div>${have.has(x.id)?`<span class="note">取り込み済み</span>`:`<button class="btn ghost" data-imp="${gi}:${si}">取り込む</button>`}</li>`).join("")}</ol>${g.sets.some(x=>!have.has(x.id))?`<button class="btn" data-impall="${gi}">ここにある問題をすべて取り込む</button>`:""}`).join("")
+   :`<p>このブラウザには、ほかのアプリで作った問題が見つかりませんでした。<br><span class="note">問題を作ったときと同じ端末・同じブラウザでこのページを開いてください。別の端末で作った問題は、そちらで「書き出し」→ こちらで「セットを読み込む」で移せます。</span></p>`}
+let IMP=[];
+$("impList").onclick=async e=>{const b=e.target.closest("[data-imp],[data-impall]");if(!b)return;let list=[];
+  if(b.dataset.impall!==undefined)list=IMP[+b.dataset.impall].sets;else{const [g,i]=b.dataset.imp.split(":").map(Number);list=[IMP[g].sets[i]]}
+  const have=new Set(SETS.map(s=>s.id));let n=0;for(const x of list){if(have.has(x.id))continue;await IDB.put({...x,updatedAt:Date.now()}).catch(()=>{});n++}
+  SETS=await IDB.all().catch(()=>SETS);renderSets();$("homeMsg").textContent=`${n}セットを取り込みました`;impShow()};
+$("impOpen").onclick=impShow;$("impClose").onclick=()=>$("impBox").classList.add("hide");
 /* ===== 自動バックアップ（別のデータベースに保存。問題を消してもここから戻せる） ===== */
 const BK={db:null,
  open(){if(this.db)return Promise.resolve(this.db);return new Promise(r=>{try{const q=indexedDB.open("quizfest_backup",1);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains("snaps")){const st=d.createObjectStore("snaps",{keyPath:"k",autoIncrement:true});st.createIndex("setId","setId")}};
@@ -699,7 +732,7 @@ $("sets").onclick=async e=>{
 };
 $("impFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   try{const d=JSON.parse(await f.text());if(!Array.isArray(d.qs))throw 0;
-    const qs=d.qs.filter(q=>q&&typeof q.q==="string"&&Array.isArray(q.c)&&q.c.length===4).map(q=>({id:uid(),q:String(q.q).slice(0,150),c:q.c.map(c=>String(c).slice(0,30)),a:[0,1,2,3].includes(q.a)?q.a:0,lim:Math.max(3,Math.min(60,+q.lim||10)),qi:isImg(q.qi)?q.qi:null,ai:isImg(q.ai)?q.ai:null,ci:ciOf(q),qk:String(q.qk||"").slice(0,40),ak:String(q.ak||"").slice(0,40),type:isOrd(q)?"order":"choice"}));
+    const qs=d.qs.filter(q=>q&&typeof q.q==="string"&&Array.isArray(q.c)&&q.c.length===4).map(q=>({id:uid(),q:String(q.q).slice(0,150),c:q.c.map(c=>String(c).slice(0,30)),a:[0,1,2,3].includes(q.a)?q.a:0,lim:Math.max(3,Math.min(60,+q.lim||10)),qi:isImg(q.qi)?q.qi:null,ai:isImg(q.ai)?q.ai:null,ci:ciOf(q),qk:String(q.qk||"").slice(0,40),ak:String(q.ak||"").slice(0,40),tip:String(q.tip||"").slice(0,60),type:isOrd(q)?"order":"choice"}));
     if(!qs.length)throw 0;await IDB.put({id:uid(),title:String(d.title||"読み込んだセット").slice(0,40),qs,updatedAt:Date.now()});$("homeMsg").textContent="問題セットを読み込みました";loadSets()}
   catch(err){$("homeMsg").textContent="このファイルは読み込めませんでした"}};
 $("newSet").onclick=()=>openEditor({id:uid(),title:"",qs:[blankQ()]});
@@ -838,6 +871,7 @@ function renderEditor(){
    <div><label>${isOrd(q)?"選択肢（正しい順番に、1番目から4番目まで入力。出題時はバラバラに並びます）":"選択肢（正解に印をつける）"}</label><div class="opts ${isOrd(q)?"ord":""}">${q.c.map((c,i)=>`<div class="opt ${!isOrd(q)&&q.a===i?"cor":""}"><input type="radio" name="a${q.id}" data-a="${i}" ${q.a===i?"checked":""} aria-label="${i+1}を正解にする"><span class="n" style="background:${COLORS[i]}">${i+1}</span>${isOrd(q)?`<span class="ordl">番目</span>`:""}<input type="text" data-c="${i}" maxlength="30" value="${esc(c)}" placeholder="選択肢${i+1}">${chSlot(q,i)}</div>`).join("")}</div>
    <div class="row" style="margin-top:8px"><button class="btn ghost" data-autoall="1">✨ 選択肢の画像を4つまとめて自動生成</button><button class="btn ghost" data-rmall="1" ${ciOf(q).some(Boolean)?"":"disabled"}>選択肢の画像を全部外す</button></div></div>
    <div class="imgs">${imgSlot(q,"qi","問題画像（出題時に表示）")}${imgSlot(q,"ai","正解画像（正解発表で表示）")}${vidSlot(q)}</div>
+   <div class="tiped"><label>💡 ワンポイント解説（正解発表で正解画像の横に表示・30文字くらい）</label><input type="text" data-k="tip" maxlength="60" value="${esc(q.tip||"")}" placeholder="例：北海道の面積は日本全体の約2割もある！"><small class="note" data-tipn>${(q.tip||"").length}文字</small></div>
    <div style="max-width:200px"><label>制限時間（秒）</label><input type="number" data-k="lim" min="3" max="60" value="${q.lim||10}"></div>
   </div>`).join("");
 }
@@ -845,6 +879,7 @@ $("edTitle").oninput=e=>editing.title=e.target.value;
 $("edList").addEventListener("input",e=>{const box=e.target.closest(".qed");if(!box)return;const q=editing.qs[+box.dataset.n];
   if(e.target.dataset.k==="q")q.q=e.target.value;
   if(e.target.dataset.k==="type"){q.type=e.target.value==="order"?"order":"choice";renderEditor();return}
+  if(e.target.dataset.k==="tip"){q.tip=e.target.value;const nn=box.querySelector("[data-tipn]");if(nn)nn.textContent=q.tip.length+"文字"+(q.tip.length>40?"（少し長めです）":"")}
   if(e.target.dataset.k==="lim")q.lim=Math.max(3,Math.min(60,+e.target.value||10));
   if(e.target.dataset.c!==undefined)q.c[+e.target.dataset.c]=e.target.value;
   if(e.target.dataset.kw)q[e.target.dataset.kw]=e.target.value;
@@ -878,7 +913,7 @@ $("edBack").onclick=()=>{if(editing&&edSnap()!==edSaved&&!confirm("保存して�
 $("edSave").onclick=async()=>{
   const bad=editing.qs.findIndex(q=>!q.q.trim()||q.c.some(c=>!c.trim()));
   if(bad>=0){$("edMsg").textContent=`第${bad+1}問の問題文か選択肢が空です`;$("edList").children[bad].scrollIntoView({behavior:"smooth"});return}
-  const data={id:editing.id,...(editing.practice?{practice:true}:{}),title:editing.title.trim()||"無題のセット",qs:editing.qs.map(q=>({id:q.id,q:q.q.trim(),c:q.c.map(c=>c.trim()),a:q.a,lim:q.lim||10,qi:q.qi||null,ai:q.ai||null,ci:ciOf(q),qk:(q.qk||"").trim(),ak:(q.ak||"").trim(),type:isOrd(q)?"order":"choice",...(q.qv instanceof Blob?{qv:q.qv,qvn:q.qvn||"",...(typeof q.qva==="boolean"?{qva:q.qva}:{}),...(q.qvs instanceof Blob?{qvs:q.qvs}:{})}:{})})),updatedAt:Date.now()};
+  const data={id:editing.id,...(editing.practice?{practice:true}:{}),title:editing.title.trim()||"無題のセット",qs:editing.qs.map(q=>({id:q.id,q:q.q.trim(),c:q.c.map(c=>c.trim()),a:q.a,lim:q.lim||10,qi:q.qi||null,ai:q.ai||null,ci:ciOf(q),qk:(q.qk||"").trim(),ak:(q.ak||"").trim(),tip:(q.tip||"").trim(),type:isOrd(q)?"order":"choice",...(q.qv instanceof Blob?{qv:q.qv,qvn:q.qvn||"",...(typeof q.qva==="boolean"?{qva:q.qva}:{}),...(q.qvs instanceof Blob?{qvs:q.qvs}:{})}:{})})),updatedAt:Date.now()};
   $("edSave").disabled=true;$("edMsg").textContent="保存中…";
   try{await IDB.put(data);if(!IDB.db)throw new Error("mem");BK.snap(data,"保存").catch(()=>{});edSaved=edSnap();try{localStorage.removeItem("qf_draft")}catch(e){}$("edMsg").textContent="保存しました"}catch(e){$("edMsg").textContent=String(e&&e.message)==="mem"?"この画面では一時的にしか保存できていません。画面上部の注意を見てください":"保存できませんでした（容量不足の可能性があります）"}
   $("edSave").disabled=false};
@@ -960,7 +995,7 @@ function push(extra,noMe){G.seq++;const q=G.cur;
   if(G.ph==="open"&&(G.snd||(G.cur&&G.cur.qv&&G.cur.qva)))st.hm=1;
   if(G.lb&&G.lb.k==="mid"&&!["reveal","closed"].includes(G.ph))G.lb=null;
   if(G.lb)st.lb={qi:G.lb.qi,k:G.lb.k,n:G.lb.n,start:G.lb.start,done:G.lb.done,pend:G.lb.pend,rows:G.lb.rows.slice(0,30)};
-  if(q&&G.ph!=="lobby"&&G.ph!=="final"&&G.ph!=="end"){st.q={vid:!!q.qv,va:!!(q.qv&&q.qva),vn:G.vidMeta&&G.vidMeta[q.id]?G.vidMeta[q.id].n:0,id:q.id,type:q.type,text:q.q,ch:q.c,img:q.qi?q.id+"-q":null,lim:q.lim,pts:q.pts,kind:q.kind||""};if(q.ci&&q.ci.some(Boolean))st.q.cimg=q.ci.map((c,k)=>c?q.id+"-c"+(q.ord?q.ord[k]:k):null);if(extra.ans!==undefined&&q.ai)st.aimg=q.id+"-a"}
+  if(q&&G.ph!=="lobby"&&G.ph!=="final"&&G.ph!=="end"){st.q={vid:!!q.qv,va:!!(q.qv&&q.qva),vn:G.vidMeta&&G.vidMeta[q.id]?G.vidMeta[q.id].n:0,id:q.id,type:q.type,text:q.q,ch:q.c,img:q.qi?q.id+"-q":null,lim:q.lim,pts:q.pts,kind:q.kind||""};if(q.ci&&q.ci.some(Boolean))st.q.cimg=q.ci.map((c,k)=>c?q.id+"-c"+(q.ord?q.ord[k]:k):null);if(extra.ans!==undefined&&q.ai)st.aimg=q.id+"-a";if(extra.ans!==undefined&&q.tip)st.tip=q.tip}
   if(G.ph==="open")st.rem=Math.max(0,q.lim*1000-(performance.now()-G.openAt));
   G.lastSt=st;
   if(G.ph==="reveal"||G.ph==="final"){G.rk=new Map();ranked().forEach((p,i)=>G.rk.set(p.key,i+1))}
@@ -1045,7 +1080,7 @@ function nextQ(){SND.stopAll();vidStop();G.lbShown=false;G.lb=null;clearTimeout(
 function startQ(){
   const src=G.set.qs[G.qi];const last=G.qi===G.set.qs.length-1;
   const ord=isOrd(src);let order=[0,1,2,3];if(ord){do{order=shuffle([0,1,2,3])}while(order.every((v,i)=>v===i))}else if(G.shuf||G.set.sample)order=shuffle(order);
-  G.cur={qv:src.qv instanceof Blob?src.qv:null,qva:src.qv instanceof Blob?src.qva!==false:false,ord:order,id:"q"+G.qi+"_"+String(G.gid).slice(0,6),type:ord?"order":"choice",q:src.q,c:order.map(i=>src.c[i]),a:ord?[0,1,2,3].map(k=>order.indexOf(k)):order.indexOf(src.a),qi:isImg(src.qi)?src.qi:null,ai:isImg(src.ai)?src.ai:null,ci:order.map(i=>ciOf(src)[i]),lim:last?20:isBonus(G.qi)?15:(src.lim||10),pts:last&&G.final3?3:isBonus(G.qi)?2:1,kind:last?"final":isBonus(G.qi)?"bonus":""};
+  G.cur={qv:src.qv instanceof Blob?src.qv:null,qva:src.qv instanceof Blob?src.qva!==false:false,ord:order,id:"q"+G.qi+"_"+String(G.gid).slice(0,6),type:ord?"order":"choice",q:src.q,c:order.map(i=>src.c[i]),a:ord?[0,1,2,3].map(k=>order.indexOf(k)):order.indexOf(src.a),qi:isImg(src.qi)?src.qi:null,ai:isImg(src.ai)?src.ai:null,tip:String(src.tip||"").trim(),ci:order.map(i=>ciOf(src)[i]),lim:last?20:isBonus(G.qi)?15:(src.lim||10),pts:last&&G.final3?3:isBonus(G.qi)?2:1,kind:last?"final":isBonus(G.qi)?"bonus":""};
   G.players.forEach(p=>p.ans=null);
   G.ph="read";A.stop();
   $("hQno").textContent=`第${G.qi+1}問 / 全${G.set.qs.length}問`;
@@ -1142,7 +1177,7 @@ function revealQ(fast0){
     $("hStage").textContent=`正解者 ${cor.length}人`;
     const R=$("hReveal");
     R.innerHTML=`${isOrd(q)?`<p class="mid">正解の順番は <span class="big">${fmtOrd(q.a)}</span></p><p class="mid">${q.a.map(i=>esc(q.c[i])).join(" → ")}</p>`:`<p class="mid">正解は <span class="big">${q.a+1}</span> 「${esc(q.c[q.a])}」</p>`}
-     ${q.ai?`<img class="qimg" src="${q.ai}" alt="正解画像">`:""}
+     ${q.ai||q.tip?`<div class="arow">${q.ai?`<img class="qimg" src="${q.ai}" alt="正解画像">`:""}${q.tip?`<div class="tip"><b>💡 ワンポイント</b><p>${esc(q.tip)}</p></div>`:""}</div>`:""}
      <p class="mid">正解者 <span class="big">${cor.length}</span> 人 / ${G.players.size}人</p>
      ${fast.length?`<p style="margin:12px 0 0;font-weight:800">早押しトップ5</p><ol class="list">${fast.map((f,i)=>`<li><span class="r">${i+1}</span><span>${esc(f[0])}</span><span class="t">${f[1].toFixed(2)}秒</span></li>`).join("")}</ol>`:""}`;
     R.classList.remove("hide");R.scrollIntoView({behavior:"smooth",block:"nearest"});
@@ -1397,9 +1432,9 @@ function pRender0(){
   const vk=d.gid+":"+q.id,vAnim=P.vShown!==vk;if(d.ph==="reveal")P.vShown=vk;
   const top3=Array.isArray(d.fast)&&d.fast.length?`<div class="ptop3"><b>早押しトップ3</b>${d.fast.slice(0,3).map((f,i)=>`<span><i>${i+1}</i>${esc(f[0])}<small>${esc((+f[1]).toFixed(2))}秒</small></span>`).join("")}</div>`:"";
   if(d.ph==="reveal"&&isOrd(q)){const ok=a&&isOk(a.c,d.ans);const ai=d.aimg?P.imgs.get(d.aimg)||"":"";
-    B.innerHTML=`<div class="box"><p class="verdict ${ok?"ok":"ng"}${vAnim?" vpop":""}">${ok?"正解！":a?"残念…":"時間切れ…"}</p><div class="olane sm big">${d.ans.map((di,k)=>{const mine=a&&Array.isArray(a.c)?a.c[k]:null;return `<div class="oslot on ${mine===di?"ok":"ng"}" style="--k:${COLORS[di]}"><b>${k+1}番目</b><span><i>${di+1}</i>${esc(q.ch[di])}</span><small>あなた：${mine==null?"-":mine+1}</small></div>`}).join("")}</div>${ok?`<p class="mid">+${esc(q.pts||1)}点${a.t?`・${a.t.toFixed(2)}秒${(q.pts||1)>1?`（×${esc(q.pts)}で${(a.t*q.pts).toFixed(2)}秒加算）`:""}`:""}</p>`:""}${ai?`<img class="qimg" src="${ai}" alt="正解画像">`:""}<p class="mid">正解者 ${esc(d.nc)}人 / ${esc(d.n)}人</p>${top3}</div>`;return}
+    B.innerHTML=`<div class="box"><p class="verdict ${ok?"ok":"ng"}${vAnim?" vpop":""}">${ok?"正解！":a?"残念…":"時間切れ…"}</p><div class="olane sm big">${d.ans.map((di,k)=>{const mine=a&&Array.isArray(a.c)?a.c[k]:null;return `<div class="oslot on ${mine===di?"ok":"ng"}" style="--k:${COLORS[di]}"><b>${k+1}番目</b><span><i>${di+1}</i>${esc(q.ch[di])}</span><small>あなた：${mine==null?"-":mine+1}</small></div>`}).join("")}</div>${ok?`<p class="mid">+${esc(q.pts||1)}点${a.t?`・${a.t.toFixed(2)}秒${(q.pts||1)>1?`（×${esc(q.pts)}で${(a.t*q.pts).toFixed(2)}秒加算）`:""}`:""}</p>`:""}${ai||d.tip?`<div class="arow">${ai?`<img class="qimg" src="${ai}" alt="正解画像">`:""}${d.tip?`<div class="tip"><b>💡 ワンポイント</b><p>${esc(d.tip)}</p></div>`:""}</div>`:""}<p class="mid">正解者 ${esc(d.nc)}人 / ${esc(d.n)}人</p>${top3}</div>`;return}
   if(d.ph==="reveal"){const ok=a&&a.c===d.ans;const ai=d.aimg?P.imgs.get(d.aimg)||"":"";
-    B.innerHTML=`<div class="box"><p class="verdict ${ok?"ok":"ng"}${vAnim?" vpop":""}">${ok?"正解！":a?"残念…":"時間切れ…"}</p><p class="mid">正解は ${esc(d.ans+1)}「${esc(q.ch[d.ans])}」</p>${ok?`<p class="mid">+${esc(q.pts||1)}点${a.t?`・${a.t.toFixed(2)}秒${(q.pts||1)>1?`（×${esc(q.pts)}で${(a.t*q.pts).toFixed(2)}秒加算）`:""}`:""}</p>`:""}${ai?`<img class="qimg" src="${ai}" alt="正解画像">`:""}<p class="mid">正解者 ${esc(d.nc)}人 / ${esc(d.n)}人</p>${top3}</div>`+pad(false,i=>i===d.ans?"right":"dim");return}
+    B.innerHTML=`<div class="box"><p class="verdict ${ok?"ok":"ng"}${vAnim?" vpop":""}">${ok?"正解！":a?"残念…":"時間切れ…"}</p><p class="mid">正解は ${esc(d.ans+1)}「${esc(q.ch[d.ans])}」</p>${ok?`<p class="mid">+${esc(q.pts||1)}点${a.t?`・${a.t.toFixed(2)}秒${(q.pts||1)>1?`（×${esc(q.pts)}で${(a.t*q.pts).toFixed(2)}秒加算）`:""}`:""}</p>`:""}${ai||d.tip?`<div class="arow">${ai?`<img class="qimg" src="${ai}" alt="正解画像">`:""}${d.tip?`<div class="tip"><b>💡 ワンポイント</b><p>${esc(d.tip)}</p></div>`:""}</div>`:""}<p class="mid">正解者 ${esc(d.nc)}人 / ${esc(d.n)}人</p>${top3}</div>`+pad(false,i=>i===d.ans?"right":"dim");return}
 }
 function pLb(d,M,B){const L=d.lb,fin=L.k==="fin",rows=Array.isArray(L.rows)?L.rows:[];const myR=M&&M.r&&(fin?M.fr:M.sr)?M.r:null;
   const key=d.gid+":"+d.qn+":"+L.k;P.lbDone=P.lbDone||{};
