@@ -343,6 +343,11 @@ body.hfit #hReveal .arow .qimg{max-width:46%;max-height:24vh}
 #pBody .arow .tip p{font-size:14px}
 .tiped{margin:10px 0}
 .tiped input{width:100%}
+#faceFly{position:fixed;inset:0;pointer-events:none;z-index:7;overflow:hidden}
+.ffly{position:absolute;left:0;top:0;will-change:transform,opacity;transform-origin:50% 50%}
+.ffly img,.ffly span{display:block;width:100%;height:100%;box-sizing:border-box;border-radius:50%;object-fit:cover;border:.1em solid var(--gold);box-shadow:0 .15em .6em #000a;background:#fff}
+.ffly span{display:flex;align-items:center;justify-content:center;font-weight:900;color:#b3182f;background:#fff8e1}
+.ffly b{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:.15em;white-space:nowrap;font-size:.38em;font-weight:900;color:#fff;text-shadow:0 2px 6px #000,0 0 2px #000}
 </style>
 </head>
 <body>
@@ -444,7 +449,7 @@ body.hfit #hReveal .arow .qimg{max-width:46%;max-height:24vh}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.46</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.47</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -1033,6 +1038,26 @@ function preImgs(){if(!G||!G.mq||!G.set)return;G.imgSent=G.imgSent||new Set();co
   G.set.qs.forEach(src=>{if(src.qv instanceof Blob&&typeof src.qva!=="boolean")hasAudio(src.qv).then(h=>{if(typeof src.qva!=="boolean")src.qva=h})});
   G.set.qs.forEach((src,i)=>{const id="q"+i+"_"+gs;const put=(k,d)=>sendImg(k,d,false);
     put(id+"-q",src.qi);put(id+"-a",src.ai);ciOf(src).forEach((c,j)=>put(id+"-c"+j,c))})}
+async function faceParade(ps){
+  const L=document.createElement("div");L.id="faceFly";document.body.appendChild(L);
+  const n=ps.length,gap=Math.max(250,Math.min(900,25000/Math.max(1,n))),D=3800,runs=[];
+  try{for(let i=0;i<n&&G&&!G.skip;i++){runs.push(flyFace(L,ps[i],D));if(i<n-1)await sleep(gap)}
+    if(G&&!G.skip)await Promise.all(runs)}finally{L.remove()}
+}
+function flyFace(L,p,D){return new Promise(res=>{const f=faceOf(p);const el=document.createElement("div");el.className="ffly";
+  el.innerHTML=(f?`<img src="${f}" alt="">`:`<span>${esc((p.name||"?").slice(0,1))}</span>`)+`<b>${esc(p.name||"")}</b>`;el.style.opacity=0;L.appendChild(el);
+  let painted=false;const t0=performance.now();
+  const fr=now=>{if(!G||G.skip||!el.isConnected){el.remove();return res()}
+    const u=Math.min(1,(now-t0)/D),t=u-Math.sin(2*Math.PI*u)*0.075;
+    const W=innerWidth,H=innerHeight,S=Math.max(90,Math.min(220,W*0.11));
+    const x0=W*0.97,y0=H*1.0,cx=W*0.5,cy=H*0.14,x2=W*0.03,y2=H*1.0;
+    const a=(1-t)*(1-t),b=2*(1-t)*t,c=t*t,x=a*x0+b*cx+c*x2,y=a*y0+b*cy+c*y2;
+    const sc=0.2+0.8*Math.pow(Math.sin(Math.PI*t),1.6);
+    el.style.width=el.style.height=S+"px";el.style.fontSize=(S*0.42)+"px";
+    el.style.transform=`translate(${x-S/2}px,${y-S/2}px) scale(${sc})`;el.style.opacity=Math.max(0,Math.min(1,u/0.08,(1-u)/0.1));
+    if(!painted&&u>=0.5){painted=true;paintSeat(p);const s=$("hSeats").children[p.seat];if(s){s.classList.add("on");setTimeout(()=>s.classList.remove("on"),500)}}
+    if(u<1)requestAnimationFrame(fr);else{el.remove();res()}};
+  requestAnimationFrame(fr)})}
 async function opening(){
   G.ph="opening";G.skip=false;A.stop();SND.stopAll();push({round:G.round||1});setTimeout(preImgs,300);
   setCtrl([["演出をスキップ",()=>{G.skip=true},true]]);
@@ -1053,9 +1078,7 @@ async function opening(){
   $("hQlabel").textContent="出場者入場！";$("hQtext").textContent="ひな壇に出場者がそろいました";$("hQimg").classList.add("hide");$("hChoices").innerHTML="";$("hReveal").classList.add("hide");
   [...$("hSeats").children].forEach(s=>s.className="seat x");
   const ps=[...G.players.values()].sort((a,b)=>a.seat-b.seat);
-  if(!G.skip&&rd===1){A.play("lobby");const step=Math.max(4,1800/Math.max(1,ps.length));
-    for(let i=0;i<ps.length&&G&&!G.skip;i++){paintSeat(ps[i]);const s=$("hSeats").children[ps[i].seat];if(s){s.classList.add("on");setTimeout(()=>s.classList.remove("on"),500)}if(i%8===0)await sleep(step*8)}
-    await sleep(900)}
+  if(!G.skip&&rd===1){A.play("lobby");await faceParade(ps);if(G&&!G.skip)await sleep(600)}
   if(!G)return;paintSeats();A.stop();
   if(rd>1){G.ph="ready";G.skip=false;push({round:rd});ovShow(`<div class="ovin readyov"><p class="t1">まもなく開始！</p><p class="t2">準備ができたら「出題を開始する」を押してください</p></div>`);
     await new Promise(r=>setCtrl([["出題を開始する",()=>{setCtrl([]);r()}]]));if(!G)return}
