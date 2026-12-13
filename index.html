@@ -358,6 +358,36 @@ body:has(#ov:not(.hide)) #host>.ctrl{position:fixed;left:0;right:0;bottom:0;padd
 .pelim.live{background:#fff8e1;border:2px solid #f3c34a;color:#7a4b00}
 .pelim.live.sm{padding:4px 10px}
 .elimline .big{margin:0 2px}
+.tel .psnd{position:static;flex:none;width:32px;height:32px;padding:0;font-size:15px;line-height:1;border-width:1px;margin-left:-2px}
+body.pfit #pGame .tel{flex-wrap:nowrap;gap:6px}
+#pGame .tel>span{white-space:nowrap}
+#pGame .tel #pMe{min-width:0;max-width:34vw;overflow:hidden;text-overflow:ellipsis}
+@media (max-height:700px),(max-width:360px){
+ body.pfit .tel{padding:3px 8px;font-size:13px}
+ body.pfit #pBody .qcard{padding:8px 12px}
+ body.pfit #pBody .qno{font-size:13px}
+ body.pfit #pBody .qtext{font-size:15px!important;line-height:1.3}
+ body.pfit #pBody .qimg{max-height:14vh;max-height:14svh;margin-top:4px}
+ body.pfit #pBody .pvid{max-height:22vh;max-height:22svh}
+ body.pfit #pBody .trow{margin:4px 0 2px}
+ body.pfit #pBody .pad{gap:6px;margin-top:4px}
+ body.pfit #pBody>.pad{min-height:120px}
+ body.pfit #pBody .pad .ch{min-height:44px;padding:4px;font-size:14px}
+ body.pfit #pBody .pad .ch .n{width:26px;height:26px;font-size:15px}
+ body.pfit #pBody>.box{margin-top:4px;padding:6px 10px}
+ body.pfit #pBody>.box .verdict{font-size:24px}
+ body.pfit #pBody>.box .mid{font-size:13px}
+ body.pfit #pBody>.box .qimg{max-height:12vh;max-height:12svh}
+ body.pfit #pBody>.box .ptop3{font-size:12px}
+ #pBody .arow .tip p{font-size:12px}
+ #pBody .arow .tip{padding:4px 8px}
+ .pelim{margin-top:6px;padding:4px 8px}
+ .pelim b{font-size:20px}
+ .pelim span{font-size:12px}
+ .pad .ch.pick::before{font-size:10px;padding:1px 5px}
+ .pad .ch .pcnt{font-size:12px;padding:2px 6px}
+}
+@media (max-width:360px){.namerow{flex-wrap:wrap}.namerow input{flex:1 1 100%}.namerow .btn{flex:1 1 100%;min-height:42px}}
 </style>
 </head>
 <body>
@@ -454,15 +484,14 @@ body:has(#ov:not(.hide)) #host>.ctrl{position:fixed;left:0;right:0;bottom:0;padd
     <input type="file" accept="image/*" capture="user" id="pCamFile" class="hide">
   </div></div>
   <div id="pGame" class="hide">
-    <div class="tel"><span id="pMe"></span><span>得点 <b id="pScore">0</b></span><span><b id="pRank">？？</b>位</span></div>
+    <div class="tel"><span id="pMe"></span><span>得点 <b id="pScore">0</b></span><span><b id="pRank">？？</b>位</span><button class="psnd" id="pSnd" type="button" aria-label="音のオン・オフ">🔊</button></div>
     <p class="msg" id="pConn" style="text-align:center"></p>
     <div id="pBody"></div>
-    <button class="psnd" id="pSnd" type="button" aria-label="音のオン・オフ">🔊</button>
     <button class="psndhint hide" id="pSndHint" type="button">🔈 ここをタップすると音が出ます</button>
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.49</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.50</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
