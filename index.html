@@ -491,7 +491,7 @@ body.pfit #pGame .tel{flex-wrap:nowrap;gap:6px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.50</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.51</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -1369,7 +1369,7 @@ $("pGo").onclick=async()=>{
     P.lastRx=Date.now();
     if(topic===P.T+"/st")pOnData(d);
     else if(topic===P.T+"/me/"+P.key){if(typeof d.gid!=="string")return;P.me=d;if(d.q&&d.a!=null&&!P.my[d.q]&&d.gid===P.gid)P.my[d.q]={c:d.a,t:0};pRender()}
-    else if(topic.startsWith(P.T+"/img/")){const id=topic.slice((P.T+"/img/").length);if(isImg(d.d)){P.imgs.set(id,d.d);pRender()}
+    else if(topic.startsWith(P.T+"/img/")){const id=topic.slice((P.T+"/img/").length);if(isImg(d.d)){P.imgs.set(id,d.d);const s=P.st,q=s&&s.q;if(q&&(q.img===id||s.aimg===id||(q.cimg&&q.cimg.includes(id))))pRender()}
       else if(typeof d.v==="string"&&Number.isInteger(d.n)&&d.n>0&&d.n<60&&Number.isInteger(d.i)){const base=id.replace(/-v\d+$/,"");P.vch=P.vch||{};const ch=P.vch[base]=P.vch[base]||{n:d.n,t:String(d.t||"video/mp4"),p:{}};
         if(!P.vids)P.vids=new Map();if(!P.vids.has(base)){ch.p[d.i]=d.v;if(Object.keys(ch.p).length===ch.n){try{const arr=[];for(let k=0;k<ch.n;k++){const bs=atob(ch.p[k]);const u=new Uint8Array(bs.length);for(let j=0;j<bs.length;j++)u[j]=bs.charCodeAt(j);arr.push(u)}
           P.vids.set(base,URL.createObjectURL(new Blob(arr,{type:/^video\/(mp4|webm)$/.test(ch.t)?ch.t:"video/mp4"})));delete P.vch[base];pRender()}catch(e){}}}}}});
@@ -1455,17 +1455,19 @@ function pVidMount(d){const slot=$("pQvSlot");if(!slot||!d.q)return;const v=pVid
   if(d.ph==="open"&&P.vStarted!==d.q.id){P.vStarted=d.q.id;v.muted=P.sndOn===false||!d.q.va;try{v.currentTime=0}catch(e){}const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{v.muted=true;v.play().catch(()=>{})});
     clearTimeout(P.vT);const lim=(d.q.lim||10)*1000;let lag=pLag(d);if(!(lag>0&&lag<lim))lag=0;if(lag>300){try{v.currentTime=lag/1000}catch(e){}}P.vT=setTimeout(()=>{try{v.pause()}catch(e){}},lim-lag)}
   if(d.ph!=="open"&&d.ph!=="read"){try{v.pause()}catch(e){}}}
-function pRender(){pRender0();try{pElim()}catch(e){}try{const d=P&&P.st;if(!d)return;if(d.q&&d.q.vid&&(d.ph==="read"||d.ph==="open"))pVidMount(d);else if(P.vEl){try{P.vEl.pause()}catch(e){}}}catch(e){}}
-function pElim(){const d=P.st,B=$("pBody");if(!d||!d.elim||!B)return;const M=P.me&&P.me.gid===d.gid?P.me:null;if(!M)return;
-  if(["lobby","count","opening","ready","finalrev","final","end"].includes(d.ph))return;
-  if(d.lb&&(d.ph==="finalrev"||d.lb.k==="mid"))return;
+function pRender(){pRender0();try{const d=P&&P.st;if(!d)return;if(d.q&&d.q.vid&&(d.ph==="read"||d.ph==="open"))pVidMount(d);else if(P.vEl){try{P.vEl.pause()}catch(e){}}}catch(e){}}
+function pElimH(){const d=P.st;if(!d||!d.elim)return "";const M=P.me&&P.me.gid===d.gid?P.me:null;if(!M)return "";
+  if(["lobby","count","opening","ready","finalrev","final","end"].includes(d.ph))return "";
+  if(d.lb&&(d.ph==="finalrev"||d.lb.k==="mid"))return "";
   let h="";
   if(M.o!=null){h=d.ph==="reveal"&&M.o===d.qn-1?`<div class="pelim out vpop"><b>脱落…</b><span>ここで脱落です。最後まで観戦して楽しんでね！</span></div>`:`<div class="pelim gray"><span>${M.o<0?"途中参加のため観戦中":`第${M.o+1}問で脱落・観戦中`}（生き残り ${esc(d.alive)}人）</span></div>`}
   else if(d.ph==="reveal")h=`<div class="pelim live vpop"><b>${d.rev?"全員復活！":"生き残り！"}</b><span>${d.rev?"全員不正解だったので全員復活です":"あなたはまだ生き残っています"}（残り ${esc(d.alive)}人）</span></div>`;
   else h=`<div class="pelim live sm"><span>🔥 生き残り中（残り ${esc(d.alive)}人）</span></div>`;
-  B.insertAdjacentHTML("afterbegin",h)}
+  return h}
+/* 同じ内容なら画面を書き直さない（受信のたびに選択肢がチカチカしないように） */
+function pBox(el){return{set innerHTML(h){let e="";try{e=pElimH()}catch(x){}const f=e+h;if(el.__h!==f){el.__h=f;el.innerHTML=f}},get innerHTML(){return el.innerHTML},querySelectorAll:s=>el.querySelectorAll(s),querySelector:s=>el.querySelector(s)}}
 function pRender0(){
-  const d=P.st,B=$("pBody");
+  const d=P.st,B=pBox($("pBody"));
   const M=P.me&&d&&P.me.gid===d.gid?P.me:null;
   if(M){$("pScore").textContent=M.s;const showR=d&&M.r&&((d.ph==="final"&&!M.hr)||(d.lb&&d.lb.k==="mid"&&M.sr)||(d.ph==="finalrev"&&M.fr));$("pRank").textContent=showR?M.r:"？？";$("pRank").parentElement.classList.toggle("rkon",!!showR)}else $("pRank").textContent="？？";
   document.body.classList.toggle("pfit",!!d&&["read","open","closing","closed","drum","orev","reveal"].includes(d.ph));
