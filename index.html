@@ -491,7 +491,7 @@ body.pfit #pGame .tel{flex-wrap:nowrap;gap:6px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.51</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.52</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -1002,11 +1002,11 @@ async function connectHost(){
   if(!cl){$("roomMsg").textContent="通信サーバーにつながりませんでした。ネット接続を確認して、受付をやり直してください。";return}
   G.mq=cl;G.bi=bi;G.T="qf26/"+G.code;G.imgSent=new Set();
   const sub=()=>{try{cl.subscribe(G.T+"/up",{qos:1})}catch(e){}};sub();
-  cl.on("connect",()=>{if(!G||G.mq!==cl)return;sub();republish();if(!file)$("roomMsg").textContent="参加受付中です"});
+  cl.on("connect",()=>{if(!G||G.mq!==cl)return;sub();republish();if(!file){$("roomMsg").textContent="参加受付中です";prepMsg()}});
   cl.on("offline",()=>{if(G&&G.mq===cl)$("roomMsg").textContent="通信が切れました。再接続中…"});
   cl.on("message",(topic,buf)=>{if(!G||G.mq!==cl)return;let d;try{d=JSON.parse(buf.toString())}catch(e){return}onMsg(d)});
   if(!file)$("roomMsg").textContent="参加受付中です";
-  showCode();push({});
+  showCode();push({});if(!file)setTimeout(()=>{try{preImgs()}catch(e){}},1500);
 }
 function sendMe(pl){if(!pl||!pl.human)return;const st=G.lastSt||{};
   const hr=(st.ph==="reveal"&&G.qi>=G.set.qs.length-1)||st.ph==="finalrev";
@@ -1065,20 +1065,27 @@ function confetti(n=70){const o=$("ov");const cs=["#f6c744","#e5483d","#2f7de1",
   for(let i=0;i<n;i++){const c=document.createElement("i");c.className="cf";c.style.cssText=`left:${Math.random()*100}%;background:${cs[i%cs.length]};animation-delay:${Math.random()*1.2}s;animation-duration:${2.2+Math.random()*1.8}s;transform:rotate(${Math.random()*360}deg)`;o.appendChild(c)}}
 const b64of=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(",")[1]||"");fr.onerror=()=>r("");fr.readAsDataURL(b)});
 async function preVids(){if(!G||!G.set)return;G.vidMeta=G.vidMeta||{};const gs=String(G.gid).slice(0,6);
-  for(let i=0;i<G.set.qs.length;i++){const src=G.set.qs[i];if(!(src.qvs instanceof Blob))continue;const id="q"+i+"_"+gs;if(G.vidMeta[id])continue;
+  for(let i=0;i<G.set.qs.length;i++){const src=G.set.qs[i];if(!(src.qvs instanceof Blob))continue;const id="q"+i+"_"+gs;G.vidBusy=G.vidBusy||new Set();if(G.vidMeta[id]||G.vidBusy.has(id))continue;G.vidBusy.add(id);
     const s64=await b64of(src.qvs);if(!s64||!G||!G.mq)continue;const C=120000,n=Math.ceil(s64.length/C),t=src.qvs.type||"video/mp4";
-    for(let k=0;k<n;k++)pub("/img/"+id+"-v"+k,{v:s64.slice(k*C,(k+1)*C),i:k,n,t},true);G.vidMeta[id]={n,t}}}
+    const g=G;g.vidLeft=(g.vidLeft||0)+n;prepMsg();
+    for(let k=0;k<n;k++){while(G===g&&busyPh()&&G.qi!==i)await sleep(400);if(G!==g||!g.mq)return;await pubAck(g,"/img/"+id+"-v"+k,{v:s64.slice(k*C,(k+1)*C),i:k,n,t});g.vidLeft--;prepMsg();await sleep(80)}
+    G.vidMeta[id]={n,t}}}
+/* 問題の表示中は、今の問題に使わない写真・動画の送信を止める（第1問の表示が遅れないように） */
+function busyPh(){return !!G&&["count","read","open","closing"].includes(G.ph)}
+const pubAck=(g,t,obj)=>new Promise(res=>{let done=false;const f=()=>{if(!done){done=true;res()}};try{g.mq.publish(g.T+t,JSON.stringify(obj),{qos:1,retain:true},f)}catch(e){f()}setTimeout(f,15000)});
+function prepMsg(){if(!G||G.ph!=="lobby"||!$("roomMsg"))return;const left=(G.imgQ||[]).length+(G.vidLeft||0)+(G.imgBusy?1:0);
+  $("roomMsg").textContent=left>0?`参加受付中です（写真・動画を準備中… 残り${left}）`:"参加受付中です（写真・動画の準備OK）"}
 /* 画像は小さくしてから1枚ずつ順番に送る（大きな画像を一度に送ると中継サーバーに落とされて届かないことがあるため） */
 const shrinkData=(d,max,q)=>new Promise(r=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width||1,im.height||1));if(s>=1&&d.length<110000){r(d);return}
   try{const c=document.createElement("canvas");c.width=Math.max(1,im.width*s|0);c.height=Math.max(1,im.height*s|0);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);let o=c.toDataURL("image/jpeg",q);if(o.length>180000)o=c.toDataURL("image/jpeg",.55);r(o)}catch(e){r(d)}};im.onerror=()=>r(d);im.src=d});
 function sendImg(id,d,prio){if(!G||!isImg(d))return;G.imgOk=G.imgOk||new Set();G.imgQ=G.imgQ||[];G.imgSent=G.imgSent||new Set();if(G.imgOk.has(id))return;G.imgSent.add(id);
-  const i=G.imgQ.findIndex(x=>x.id===id);if(i>=0){if(!prio)return;G.imgQ.splice(i,1)}const item={id,d};if(prio)G.imgQ.unshift(item);else G.imgQ.push(item);imgPump()}
+  const i=G.imgQ.findIndex(x=>x.id===id);if(i>=0){if(!prio)return;G.imgQ.splice(i,1)}const item={id,d,prio:!!prio};if(prio)G.imgQ.unshift(item);else G.imgQ.push(item);imgPump()}
 async function imgPump(){if(!G||G.imgBusy)return;G.imgBusy=true;const g=G;
-  try{while(g===G&&g.imgQ.length){if(!g.mq||!g.mq.connected){await sleep(1000);continue}const it=g.imgQ.shift();if(g.imgOk.has(it.id))continue;
+  try{while(g===G&&g.imgQ.length){if(!g.mq||!g.mq.connected){await sleep(1000);continue}if(busyPh()&&!g.imgQ[0].prio){await sleep(400);continue}const it=g.imgQ.shift();if(g.imgOk.has(it.id))continue;
     const small=await shrinkData(it.d,720,.72);
     await new Promise(res=>{let done=false;const fin=ok=>{if(done)return;done=true;if(ok)g.imgOk.add(it.id);else if(g===G)g.imgQ.push(it);res()};
       try{g.mq.publish(g.T+"/img/"+it.id,JSON.stringify({d:small}),{qos:1,retain:true},err=>fin(!err))}catch(e){fin(false)}setTimeout(()=>fin(false),15000)});
-    await sleep(150)}}finally{g.imgBusy=false}}
+    prepMsg();await sleep(150)}}finally{g.imgBusy=false;prepMsg()}}
 function preImgs(){if(!G||!G.mq||!G.set)return;G.imgSent=G.imgSent||new Set();const gs=String(G.gid).slice(0,6);preVids().catch(()=>{});
   G.set.qs.forEach(src=>{if(src.qv instanceof Blob&&typeof src.qva!=="boolean")hasAudio(src.qv).then(h=>{if(typeof src.qva!=="boolean")src.qva=h})});
   G.set.qs.forEach((src,i)=>{const id="q"+i+"_"+gs;const put=(k,d)=>sendImg(k,d,false);
