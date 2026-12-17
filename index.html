@@ -491,7 +491,7 @@ body.pfit #pGame .tel{flex-wrap:nowrap;gap:6px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.54</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.55</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -1091,7 +1091,7 @@ async function imgPump(){if(!G||G.imgBusy)return;G.imgBusy=true;const g=G;
 function preImgs(){if(!G||!G.mq||!G.set)return;G.imgSent=G.imgSent||new Set();const gs=String(G.gid).slice(0,6);preVids().catch(()=>{});
   G.set.qs.forEach(src=>{if(src.qv instanceof Blob&&typeof src.qva!=="boolean")hasAudio(src.qv).then(h=>{if(typeof src.qva!=="boolean")src.qva=h})});
   G.set.qs.forEach((src,i)=>{const id="q"+i+"_"+gs;const put=(k,d)=>sendImg(k,d,false);
-    put(id+"-q",src.qi);put(id+"-a",src.ai);ciOf(src).forEach((c,j)=>put(id+"-c"+j,c))})}
+    put(id+"-q",src.qi);put(id+"-a",src.ai);ciOf(src).forEach((c,j)=>put(id+"-c"+j,c))});setTimeout(prepMsg,800)}
 async function faceParade(ps){
   const L=document.createElement("div");L.id="faceFly";document.body.appendChild(L);
   const n=ps.length,gap=Math.max(250,Math.min(900,25000/Math.max(1,n))),D=3800,runs=[];
