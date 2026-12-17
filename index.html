@@ -491,7 +491,7 @@ body.pfit #pGame .tel{flex-wrap:nowrap;gap:6px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.53</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.54</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -1001,6 +1001,7 @@ async function connectHost(){
   for(;bi<BROKERS.length;bi++){cl=await connectBroker(bi);if(!G){try{cl&&cl.end(true)}catch(e){}return}if(cl)break}
   if(!cl){$("roomMsg").textContent="通信サーバーにつながりませんでした。ネット接続を確認して、受付をやり直してください。";return}
   G.mq=cl;G.bi=bi;G.T="qf26/"+G.code;G.imgSent=new Set();
+  connectBroker(bi).then(c2=>{if(G&&G.mq===cl&&c2)G.mq2=c2;else{try{c2&&c2.end(true)}catch(e){}}});
   const sub=()=>{try{cl.subscribe(G.T+"/up",{qos:1})}catch(e){}};sub();
   cl.on("connect",()=>{if(!G||G.mq!==cl)return;sub();republish();if(!file){$("roomMsg").textContent="参加受付中です";prepMsg()}});
   cl.on("offline",()=>{if(G&&G.mq===cl)$("roomMsg").textContent="通信が切れました。再接続中…"});
@@ -1072,7 +1073,8 @@ async function preVids(){if(!G||!G.set)return;G.vidMeta=G.vidMeta||{};const gs=S
     G.vidMeta[id]={n,t}}}
 /* 問題の表示中は、今の問題に使わない写真・動画の送信を止める（第1問の表示が遅れないように） */
 function busyPh(){return !!G&&["count","read","open","closing"].includes(G.ph)}
-const pubAck=(g,t,obj)=>new Promise(res=>{let done=false;const f=()=>{if(!done){done=true;res()}};try{g.mq.publish(g.T+t,JSON.stringify(obj),{qos:1,retain:true},f)}catch(e){f()}setTimeout(f,15000)});
+const bulkMq=g=>g.mq2&&g.mq2.connected?g.mq2:g.mq;
+const pubAck=(g,t,obj)=>new Promise(res=>{let done=false;const f=()=>{if(!done){done=true;res()}};try{bulkMq(g).publish(g.T+t,JSON.stringify(obj),{qos:1,retain:true},f)}catch(e){f()}setTimeout(f,15000)});
 function prepMsg(){if(!G||G.ph!=="lobby"||!$("roomMsg"))return;const left=(G.imgQ||[]).length+(G.vidLeft||0)+(G.imgBusy?1:0);
   $("roomMsg").textContent=left>0?"参加受付中です（出題準備中…）":"参加受付中です（出題準備OK）"}
 /* 画像は小さくしてから1枚ずつ順番に送る（大きな画像を一度に送ると中継サーバーに落とされて届かないことがあるため） */
@@ -1084,7 +1086,7 @@ async function imgPump(){if(!G||G.imgBusy)return;G.imgBusy=true;const g=G;
   try{while(g===G&&g.imgQ.length){if(!g.mq||!g.mq.connected){await sleep(1000);continue}if(busyPh()&&!g.imgQ[0].prio){await sleep(400);continue}const it=g.imgQ.shift();if(g.imgOk.has(it.id))continue;
     const small=await shrinkData(it.d,720,.72);
     await new Promise(res=>{let done=false;const fin=ok=>{if(done)return;done=true;if(ok)g.imgOk.add(it.id);else if(g===G)g.imgQ.push(it);res()};
-      try{g.mq.publish(g.T+"/img/"+it.id,JSON.stringify({d:small}),{qos:1,retain:true},err=>fin(!err))}catch(e){fin(false)}setTimeout(()=>fin(false),15000)});
+      try{bulkMq(g).publish(g.T+"/img/"+it.id,JSON.stringify({d:small}),{qos:1,retain:true},err=>fin(!err))}catch(e){fin(false)}setTimeout(()=>fin(false),15000)});
     prepMsg();await sleep(150)}}finally{g.imgBusy=false;prepMsg()}}
 function preImgs(){if(!G||!G.mq||!G.set)return;G.imgSent=G.imgSent||new Set();const gs=String(G.gid).slice(0,6);preVids().catch(()=>{});
   G.set.qs.forEach(src=>{if(src.qv instanceof Blob&&typeof src.qva!=="boolean")hasAudio(src.qv).then(h=>{if(typeof src.qva!=="boolean")src.qva=h})});
@@ -1345,7 +1347,7 @@ function replay(keepScore){SND.stopAll();if(G){G.lb=null;clearTimeout(G.autoT)}c
   setCtrl([["第1問へ",()=>{rulesHide();nextQ()}],["回答者ルール説明",()=>rulesShow()]]);if(SND.has("entry")){A.stop();SND.play("entry",0,true)}else A.play("lobby");push({round:G.round||1})}
 function quitG(){if(!G)return;A.stop();SND.stopAll(true);clearInterval(G.typer);clearTimeout(G.rt);cancelAnimationFrame(G.timerRaf);
   G.ph="end";G.cur=null;push({});const g=G;
-  setTimeout(()=>{if(!g.mq)return;const P2=(t)=>{try{g.mq.publish(g.T+t,"",{qos:1,retain:true})}catch(e){}};P2("/st");(g.imgSent||new Set()).forEach(id=>P2("/img/"+id));g.players.forEach(p=>{if(p.human)P2("/me/"+p.key)});setTimeout(()=>{try{g.mq.end()}catch(e){}},1500)},600);
+  setTimeout(()=>{if(!g.mq)return;const P2=(t)=>{try{g.mq.publish(g.T+t,"",{qos:1,retain:true})}catch(e){}};P2("/st");(g.imgSent||new Set()).forEach(id=>P2("/img/"+id));g.players.forEach(p=>{if(p.human)P2("/me/"+p.key)});setTimeout(()=>{try{g.mq.end()}catch(e){}try{g.mq2&&g.mq2.end()}catch(e){}},1500)},600);
   G=null;show("home");loadSets()}
 $("hQuit").onclick=()=>{const b=$("hQuit");if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="本当に終了";setTimeout(()=>{b.dataset.sure="";b.textContent="終了"},3000);return}b.dataset.sure="";b.textContent="終了";quitG()};
 window.addEventListener("beforeunload",e=>{if(G&&G.ph&&G.ph!=="lobby"&&G.ph!=="end"){e.preventDefault();e.returnValue=""}});
@@ -1368,18 +1370,21 @@ $("pGo").onclick=async()=>{
   let cl=await connectBroker(P.bi);
   if(!cl){$("pMsg").textContent="通信サーバーにつながりませんでした。Wi-Fiを切ってモバイル回線で試すか、電波の良い場所でもう一度押してください。";$("pGo").disabled=false;return}
   P.mq=cl;
-  const sub=()=>{try{cl.subscribe([P.T+"/st",P.T+"/me/"+P.key,P.T+"/img/#"],{qos:1})}catch(e){}};
+  const sub=()=>{try{cl.subscribe([P.T+"/st",P.T+"/me/"+P.key].concat(P.mq2?[]:[P.T+"/img/#"]),{qos:1})}catch(e){}};
   sub();pHello();pFace();
   cl.on("connect",()=>{sub();pHello();pFace();P.lastRx=Date.now();$("pConn").textContent=""});
   cl.on("offline",()=>{$("pConn").textContent="接続が切れました。再接続中…"});
-  cl.on("message",(topic,buf)=>{const s=buf.toString();if(!s)return;let d;try{d=JSON.parse(s)}catch(e){return}if(!d||typeof d!=="object")return;
+  const onRx=(topic,buf)=>{const s=buf.toString();if(!s)return;let d;try{d=JSON.parse(s)}catch(e){return}if(!d||typeof d!=="object")return;
     P.lastRx=Date.now();
     if(topic===P.T+"/st")pOnData(d);
     else if(topic===P.T+"/me/"+P.key){if(typeof d.gid!=="string")return;P.me=d;if(d.q&&d.a!=null&&!P.my[d.q]&&d.gid===P.gid)P.my[d.q]={c:d.a,t:0};pRender()}
     else if(topic.startsWith(P.T+"/img/")){const id=topic.slice((P.T+"/img/").length);if(isImg(d.d)){P.imgs.set(id,d.d);const s=P.st,q=s&&s.q;if(q&&(q.img===id||s.aimg===id||(q.cimg&&q.cimg.includes(id))))pRender()}
       else if(typeof d.v==="string"&&Number.isInteger(d.n)&&d.n>0&&d.n<60&&Number.isInteger(d.i)){const base=id.replace(/-v\d+$/,"");P.vch=P.vch||{};const ch=P.vch[base]=P.vch[base]||{n:d.n,t:String(d.t||"video/mp4"),p:{}};
         if(!P.vids)P.vids=new Map();if(!P.vids.has(base)){ch.p[d.i]=d.v;if(Object.keys(ch.p).length===ch.n){try{const arr=[];for(let k=0;k<ch.n;k++){const bs=atob(ch.p[k]);const u=new Uint8Array(bs.length);for(let j=0;j<bs.length;j++)u[j]=bs.charCodeAt(j);arr.push(u)}
-          P.vids.set(base,URL.createObjectURL(new Blob(arr,{type:/^video\/(mp4|webm)$/.test(ch.t)?ch.t:"video/mp4"})));delete P.vch[base];pRender()}catch(e){}}}}}});
+          P.vids.set(base,URL.createObjectURL(new Blob(arr,{type:/^video\/(mp4|webm)$/.test(ch.t)?ch.t:"video/mp4"})));delete P.vch[base];pRender()}catch(e){}}}}}};cl.on("message",onRx);
+  /* 写真・動画は別の通信で受け取る（大きなデータの後ろで問題の表示が待たされないように） */
+  connectBroker(P.bi).then(c2=>{if(!P||P.mq!==cl){try{c2&&c2.end(true)}catch(e){}return}if(!c2){try{cl.subscribe(P.T+"/img/#",{qos:1})}catch(e){}return}
+    P.mq2=c2;const s2=()=>{try{c2.subscribe(P.T+"/img/#",{qos:1})}catch(e){}};s2();c2.on("connect",s2);c2.on("message",onRx)});
   P.lastRx=Date.now();P.hb=setInterval(pHello,10000);
   P.wd=setInterval(()=>{if(!P||!P.mq||document.visibilityState!=="visible")return;const idle=Date.now()-(P.lastRx||0);
     if(idle>32000){P.lastRx=Date.now();$("pConn").textContent="通信を確認しています…";try{const c=P.mq;c.end(true,{},()=>{try{c.reconnect()}catch(e){}})}catch(e){}}},4000);LS.set("joinedCode",P.code);
@@ -1387,7 +1392,7 @@ $("pGo").onclick=async()=>{
 };
 $("pSnd").onclick=()=>{if(!P)return;P.sndOn=P.sndOn===false;LS.set("pSndOn",P.sndOn?"1":"0");A.init();if(!P.sndOn)A.stop();else pFx("tap");$("pSnd").textContent=P.sndOn?"🔊":"🔇"};
 $("pSndHint").onclick=()=>{audioUnlock();pFx("tap")};
-function pWake(){if(!P||!P.mq)return;try{A.ctx&&A.ctx.resume&&A.ctx.resume()}catch(e){}if(Date.now()-(P.lastRx||0)>32000){P.lastRx=Date.now();try{const c=P.mq;c.end(true,{},()=>{try{c.reconnect()}catch(e){}})}catch(e){}pRender();return}try{if(!P.mq.connected){P.mq.reconnect()}else{P.mq.subscribe([P.T+"/st",P.T+"/me/"+P.key,P.T+"/img/#"],{qos:1})}}catch(e){}pHello();pRender()}
+function pWake(){if(!P||!P.mq)return;try{A.ctx&&A.ctx.resume&&A.ctx.resume()}catch(e){}if(Date.now()-(P.lastRx||0)>32000){P.lastRx=Date.now();try{const c=P.mq;c.end(true,{},()=>{try{c.reconnect()}catch(e){}})}catch(e){}pRender();return}try{if(!P.mq.connected){P.mq.reconnect()}else{P.mq.subscribe([P.T+"/st",P.T+"/me/"+P.key].concat(P.mq2?[]:[P.T+"/img/#"]),{qos:1})}if(P.mq2&&!P.mq2.connected)P.mq2.reconnect()}catch(e){}pHello();pRender()}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pWake()});
 window.addEventListener("pageshow",()=>pWake());window.addEventListener("online",()=>pWake());window.addEventListener("focus",()=>pWake());
 /* 顔写真 */
