@@ -388,6 +388,12 @@ body.pfit #pGame .tel{flex-wrap:nowrap;gap:6px}
  .pad .ch .pcnt{font-size:12px;padding:2px 6px}
 }
 @media (max-width:360px){.namerow{flex-wrap:wrap}.namerow input{flex:1 1 100%}.namerow .btn{flex:1 1 100%;min-height:42px}}
+/* 写真は切り取らずに全体を表示 */
+.chimg,.ch .chimg,body.hfit #hPlay>.choices .chimg,.oslot img,.olane .oslot img{object-fit:contain!important;background:#fff}
+body.hfit #hPlay>.olane .oslot{overflow:hidden;align-content:center}
+body.hfit #hPlay.rev.ordq{grid-template-columns:minmax(0,7fr) minmax(0,3fr)}
+body.hfit #hPlay.rev.ordq>#hReveal .mid{font-size:clamp(13px,min(1.3vw,2.4vh),20px)}
+body.hfit #hPlay.rev>.choices .ch{line-height:1.2}
 </style>
 </head>
 <body>
@@ -491,7 +497,7 @@ body.pfit #pGame .tel{flex-wrap:nowrap;gap:6px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.55</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.56</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -1072,6 +1078,15 @@ async function preVids(){if(!G||!G.set)return;G.vidMeta=G.vidMeta||{};const gs=S
     for(let k=0;k<n;k++){while(G===g&&busyPh()&&G.qi!==i)await sleep(400);if(G!==g||!g.mq)return;await pubAck(g,"/img/"+id+"-v"+k,{v:s64.slice(k*C,(k+1)*C),i:k,n,t});g.vidLeft--;prepMsg();await sleep(80)}
     G.vidMeta[id]={n,t}}}
 /* 問題の表示中は、今の問題に使わない写真・動画の送信を止める（第1問の表示が遅れないように） */
+/* 出題者画面：選択肢・並べ替え枠の文字があふれたら自動で小さくする */
+function fitHost(){const hp=$("hPlay");if(!hp||hp.classList.contains("hide"))return;
+  hp.querySelectorAll("#hChoices .ch").forEach(el=>{el.style.fontSize="";let fs=parseFloat(getComputedStyle(el).fontSize),n=0;
+    while(n++<40&&fs>10&&el.scrollHeight>el.clientHeight+2){fs-=1;el.style.fontSize=fs+"px"}});
+  hp.querySelectorAll("#hOrder .oslot").forEach(el=>{const sp=el.querySelector("span");if(!sp)return;sp.style.fontSize="";let fs=parseFloat(getComputedStyle(sp).fontSize),n=0;
+    while(n++<40&&fs>10&&el.scrollHeight>el.clientHeight+2){fs-=1;sp.style.fontSize=fs+"px"}})}
+let fitT=0;const fitSoon=()=>{clearTimeout(fitT);fitT=setTimeout(()=>requestAnimationFrame(fitHost),60)};
+window.addEventListener("resize",fitSoon);
+try{const hp=$("hPlay");new MutationObserver(fitSoon).observe(hp,{attributes:true,attributeFilter:["class"]});["hChoices","hOrder"].forEach(id=>new MutationObserver(fitSoon).observe($(id),{childList:true,subtree:true}))}catch(e){}
 function busyPh(){return !!G&&["count","read","open","closing"].includes(G.ph)}
 const bulkMq=g=>g.mq2&&g.mq2.connected?g.mq2:g.mq;
 const pubAck=(g,t,obj)=>new Promise(res=>{let done=false;const f=()=>{if(!done){done=true;res()}};try{bulkMq(g).publish(g.T+t,JSON.stringify(obj),{qos:1,retain:true},f)}catch(e){f()}setTimeout(f,15000)});
@@ -1162,7 +1177,7 @@ function startQ(){
   G.ph="read";A.stop();
   $("hQno").textContent=`第${G.qi+1}問 / 全${G.set.qs.length}問`;
   $("hQlabel").textContent=(last?(G.cur.pts>1?`最終問題（得点${G.cur.pts}倍・タイム${G.cur.pts}倍）`:"最終問題"):G.cur.kind==="bonus"?`第${G.qi+1}問　ボーナス問題（得点2倍・タイム2倍）`:`第${G.qi+1}問`)+(ord?"　並べ替え問題":"");
-  G.rev=0;const OL=$("hOrder");OL.classList.toggle("hide",!ord);OL.innerHTML=ord?[0,1,2,3].map(k=>`<div class="oslot"><b>${k+1}番目</b><span>？</span></div>`).join(""):"";
+  G.rev=0;const OL=$("hOrder");OL.classList.toggle("hide",!ord);$("hPlay").classList.toggle("ordq",!!ord);OL.innerHTML=ord?[0,1,2,3].map(k=>`<div class="oslot"><b>${k+1}番目</b><span>？</span></div>`).join(""):"";
   const hv=!!G.cur.qv;$("hQtext").textContent="";const im=$("hQimg");im.classList.toggle("hide",!G.cur.qi||hv);im.parentElement.classList.toggle("qwimg",!!G.cur.qi||hv);if(G.cur.qi)im.src=G.cur.qi;
   const vd=$("hQvid");vidStop();
   if(hv){vd.src=vurl(G.cur.qv);vd.classList.remove("hide");try{vd.load()}catch(e){}}
