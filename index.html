@@ -497,7 +497,7 @@ body.hfit #hPlay.rev>.choices .ch{line-height:1.2}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.56</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.57</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -1128,7 +1128,7 @@ function flyFace(L,p,D){return new Promise(res=>{const f=faceOf(p);const el=docu
     if(u<1)requestAnimationFrame(fr);else{el.remove();res()}};
   requestAnimationFrame(fr)})}
 async function opening(){
-  G.ph="opening";G.skip=false;A.stop();SND.stopAll();push({round:G.round||1});setTimeout(preImgs,300);
+  hClear();G.ph="opening";G.skip=false;A.stop();SND.stopAll();push({round:G.round||1});setTimeout(preImgs,300);
   setCtrl([["演出をスキップ",()=>{G.skip=true},true]]);
   const rd=G.round||1;
   ovShow(rd>1?`<div class="beams"></div><div class="ovin"><p class="t2">続いては…</p><div class="t1">第${rd}ラウンド</div><p class="t2">${esc(G.set.title||"")}（${G.set.qs.length}問）</p></div>`:`<div class="beams"></div><div class="ovin"><p class="t2">さあ、はじまりました！</p><div class="t1">大忘年会<br>クイズ大会</div></div>`);
@@ -1144,7 +1144,7 @@ async function opening(){
   }
   if(!G)return;
   ovHide();$("hLobby").classList.add("hide");$("hPlay").classList.remove("hide");
-  $("hQlabel").textContent="出場者入場！";$("hQtext").textContent="ひな壇に出場者がそろいました";$("hQimg").classList.add("hide");$("hChoices").innerHTML="";$("hReveal").classList.add("hide");
+  hClear();$("hQlabel").textContent="出場者入場！";$("hQtext").textContent="ひな壇に出場者がそろいました";
   [...$("hSeats").children].forEach(s=>s.className="seat x");
   const ps=[...G.players.values()].sort((a,b)=>a.seat-b.seat);
   if(!G.skip&&rd===1){A.play("lobby");await faceParade(ps);if(G&&!G.skip)await sleep(600)}
@@ -1189,6 +1189,11 @@ function startQ(){
   let k=0;const txt=G.cur.q;clearInterval(G.typer);
   G.typer=setInterval(()=>{k++;$("hQtext").textContent=txt.slice(0,k);if(k%3===0)A.sfx("type");if(k>=txt.length){clearInterval(G.typer);G.rt=setTimeout(openQ,1000)}},120);
 }
+/* 出題者画面の問題部分を空にする（演出中に前の問題の選択肢が残らないように） */
+function hClear(){try{vidStop();$("hChoices").innerHTML="";$("hChoices").classList.add("hidev");$("hChoices").classList.remove("wimg","appear");
+  const OL=$("hOrder");OL.innerHTML="";OL.classList.add("hide");$("hPlay").classList.remove("rev","ordq");
+  $("hReveal").classList.add("hide");$("hReveal").innerHTML="";$("hTrow").classList.add("hidev");$("hSec").textContent="";$("hTbar").style.transform="scaleX(1)";
+  $("hQtext").textContent="";$("hQimg").classList.add("hide");$("hQimg").parentElement.classList.remove("qwimg");$("hAnswered").textContent=""}catch(e){}}
 function vidStop(){clearTimeout(G&&G.vidT);if(G)G.vidOn=false;const vd=$("hQvid");if(!vd)return;try{vd.pause()}catch(e){}vd.onended=vd.onerror=null;vd.removeAttribute("src");try{vd.load()}catch(e){}vd.classList.add("hide")}
 function openQ(){
   if(G.ph!=="read")return;clearInterval(G.typer);clearTimeout(G.rt);$("hQtext").textContent=G.cur.q;
@@ -1357,7 +1362,7 @@ $("nxGo").onclick=()=>{const r=nxPool();if(!r||!G)return;const n=+$("nxNum").val
   G.asked=G.asked||{};G.asked[id]=G.asked[id]||new Set();if(!r.rest.length)G.asked[id]=new Set();pick.forEach(q=>G.asked[id].add(q.id));
   G.set={...r.s0,qs:pick};G.setId=id;G.round=(G.round||1)+1;$("nextModal").classList.add("hide");replay($("nxKeep").checked)};
 function replay(keepScore){SND.stopAll();if(G){G.lb=null;clearTimeout(G.autoT)}const keep=[...G.players.values()].filter(p=>p.human);G.players=new Map();G.seatN=0;keep.forEach(p=>{if(!keepScore){p.score=0;p.time=0}p.ans=null;p.out=null;p.seat=G.seatN++;G.players.set(p.key,p)});
-  G.ph="lobby";G.qi=-1;G.cur=null;G.cpuAdded=false;G.gid=uid();G.rk=null;G.imgSent=new Set();G.imgOk=new Set();G.imgQ=[];$("hFinal").classList.add("hide");$("hLobby").classList.remove("hide");renderNames();$("hQno").textContent=`第${G.round||1}ラウンド：${G.set.title||""}（${G.set.qs.length}問）`;
+  G.ph="lobby";G.qi=-1;G.cur=null;G.cpuAdded=false;G.gid=uid();G.rk=null;G.imgSent=new Set();G.imgOk=new Set();G.imgQ=[];$("hFinal").classList.add("hide");hClear();$("hLobby").classList.remove("hide");renderNames();$("hQno").textContent=`第${G.round||1}ラウンド：${G.set.title||""}（${G.set.qs.length}問）`;
   if((G.round||1)>1){$("hLobby").classList.add("hide");push({round:G.round});opening();return}
   setCtrl([["第1問へ",()=>{rulesHide();nextQ()}],["回答者ルール説明",()=>rulesShow()]]);if(SND.has("entry")){A.stop();SND.play("entry",0,true)}else A.play("lobby");push({round:G.round||1})}
 function quitG(){if(!G)return;A.stop();SND.stopAll(true);clearInterval(G.typer);clearTimeout(G.rt);cancelAnimationFrame(G.timerRaf);
