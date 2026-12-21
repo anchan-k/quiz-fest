@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>大忘年会クイズ大会</title>
+<title>NorthGeniusR大忘年会クイズ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous"></script>
@@ -400,7 +400,7 @@ body.hfit #hPlay.rev>.choices .ch{line-height:1.2}
 <div class="wrap">
 
 <section id="home">
-  <h1>大忘年会クイズ大会</h1>
+  <h1>NorthGeniusR大忘年会クイズ</h1>
   <p class="msg" id="homeMsg"></p>
   <div class="row"><button class="btn" id="newSet">＋ 問題セットを作る</button><span class="btn ghost file">セットを読み込む<input type="file" id="impFile" accept="application/json,.json"></span><button class="btn ghost" id="bkOpen">🗂 バックアップから復元</button><button class="btn ghost" id="impOpen">📥 他のアプリから問題を取り込む</button></div>
   <div class="box gen" style="margin-top:14px">
@@ -474,7 +474,7 @@ body.hfit #hPlay.rev>.choices .ch{line-height:1.2}
 
 <section id="player" class="hide narrow">
   <div id="pJoin">
-    <h1>大忘年会クイズ大会</h1>
+    <h1>NorthGeniusR大忘年会クイズ</h1>
     <div class="box"><p style="margin:0 0 8px">参加コード <b class="big" id="pCode" style="color:var(--gold);font-size:24px"></b></p>
       <label for="pName">あなたの名前（ひな壇に表示）</label>
       <div class="namerow"><input type="text" id="pName" maxlength="10" placeholder="例：クイズ太郎"><button class="btn ghost" id="pCamBtn" type="button">📷 写真を撮る</button></div>
@@ -643,7 +643,7 @@ const TR={
 function warnBar(t){let b=document.getElementById("warnBar");if(!t){if(b)b.remove();return}if(!b){b=document.createElement("div");b.id="warnBar";b.setAttribute("role","alert");document.body.prepend(b)}b.textContent=t}
 const IDB={db:null,mem:new Map(),
  open(){return new Promise(r=>{try{const q=indexedDB.open(DBN,2);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains("sets"))d.createObjectStore("sets",{keyPath:"id"});if(!d.objectStoreNames.contains("audio"))d.createObjectStore("audio")};
-  q.onblocked=()=>warnBar("古いバージョンの「大忘年会クイズ大会」が別のタブで開いているため、保存した問題を読み込めません。ほかのタブのクイズ画面を閉じると自動で読み込みます（問題は消えていません）。");
+  q.onblocked=()=>warnBar("古いバージョンの「NorthGeniusR大忘年会クイズ」が別のタブで開いているため、保存した問題を読み込めません。ほかのタブのクイズ画面を閉じると自動で読み込みます（問題は消えていません）。");
   q.onsuccess=()=>{this.db=q.result;warnBar("");this.db.onversionchange=()=>{try{this.db.close()}catch(e){}this.db=null;warnBar("アプリが新しいバージョンに更新されました。このページを再読み込みしてください（保存した問題は消えません）。")};r()};
   q.onerror=()=>{warnBar("このブラウザでは問題を保存できません（プライベートモードやアプリ内ブラウザの可能性）。作った問題はページを閉じると消えるので、Safari や Chrome で開くか「書き出し」で保存してください。");r()}}catch(e){warnBar("このブラウザでは問題を保存できません。");r()}})},
  tx(mode,fn){return new Promise((res,rej)=>{const t=this.db.transaction("sets",mode);const st=t.objectStore("sets");const q=fn(st);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})},
@@ -1131,7 +1131,7 @@ async function opening(){
   hClear();G.ph="opening";G.skip=false;A.stop();SND.stopAll();push({round:G.round||1});setTimeout(preImgs,300);
   setCtrl([["演出をスキップ",()=>{G.skip=true},true]]);
   const rd=G.round||1;
-  ovShow(rd>1?`<div class="beams"></div><div class="ovin"><p class="t2">続いては…</p><div class="t1">第${rd}ラウンド</div><p class="t2">${esc(G.set.title||"")}（${G.set.qs.length}問）</p></div>`:`<div class="beams"></div><div class="ovin"><p class="t2">さあ、はじまりました！</p><div class="t1">大忘年会<br>クイズ大会</div></div>`);
+  ovShow(rd>1?`<div class="beams"></div><div class="ovin"><p class="t2">続いては…</p><div class="t1">第${rd}ラウンド</div><p class="t2">${esc(G.set.title||"")}（${G.set.qs.length}問）</p></div>`:`<div class="beams"></div><div class="ovin"><p class="t2">さあ、はじまりました！</p><div class="t1">NorthGeniusR<br>大忘年会クイズ</div></div>`);
   confetti();A.sfx("fan");await sleep(rd>1?3200:4200);
   if(!G)return;
   if(!G.cpuAdded){addCpus();G.cpuAdded=true}
