@@ -497,7 +497,7 @@ body.hfit #hPlay.rev>.choices .ch{line-height:1.2}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.57</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.58</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -890,16 +890,16 @@ function vidSlot(q){const v=q.qv instanceof Blob?q.qv:null;
 /* 動画に音が入っているか（無音の音声トラックは「音なし」） */
 async function hasAudio(b){if(!(b instanceof Blob))return false;if(b.size>150*1048576)return true;try{const ab=await b.arrayBuffer();const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;const c=new C(1,1,44100);
   const buf=await new Promise((ok,ng)=>{const r=c.decodeAudioData(ab,ok,ng);if(r&&r.then)r.then(ok,ng)});let mx=0;for(let ch=0;ch<buf.numberOfChannels;ch++){const d=buf.getChannelData(ch);for(let i=0;i<d.length;i+=37){const v=d[i]<0?-d[i]:d[i];if(v>mx)mx=v}}return mx>0.004}catch(e){return false}}
-/* 回答者のスマホ用に、動画を小さく作り直す（360px・約300kbps・最大20秒） */
+/* 回答者のスマホ用に、動画を小さく作り直す（320px・約150kbps・最大20秒） */
 async function vidPhone(blob,maxSec,onp){try{if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)return null;
   const types=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp8,opus","video/webm"];
   const mt=types.find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch(e){return false}});if(!mt)return null;
   const v=document.createElement("video");v.src=URL.createObjectURL(blob);v.playsInline=true;v.preload="auto";
   await new Promise((ok,ng)=>{v.onloadedmetadata=ok;v.onerror=ng;setTimeout(ng,15000)});
-  const W=360,H=Math.max(2,Math.round(W*(v.videoHeight||9)/(v.videoWidth||16)/2)*2);const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
-  const vs=c.captureStream(15);let ac=null;
+  const W=320,H=Math.max(2,Math.round(W*(v.videoHeight||9)/(v.videoWidth||16)/2)*2);const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+  const vs=c.captureStream(12);let ac=null;
   try{ac=new (window.AudioContext||window.webkitAudioContext)();const sn=ac.createMediaElementSource(v);const dst=ac.createMediaStreamDestination();sn.connect(dst);dst.stream.getAudioTracks().forEach(t=>vs.addTrack(t))}catch(e){v.muted=true}
-  const rec=new MediaRecorder(vs,{mimeType:mt,videoBitsPerSecond:300000,audioBitsPerSecond:64000});const parts=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
+  const rec=new MediaRecorder(vs,{mimeType:mt,videoBitsPerSecond:150000,audioBitsPerSecond:32000});const parts=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
   const stopped=new Promise(r=>rec.onstop=r);const dur=Math.min(maxSec,isFinite(v.duration)?v.duration:maxSec);
   x.drawImage(v,0,0,W,H);rec.start(1000);await v.play();
   await new Promise(r=>{const f=()=>{try{x.drawImage(v,0,0,W,H)}catch(e){}onp&&onp(Math.min(dur,v.currentTime),dur);if(v.ended||v.paused||v.currentTime>=dur){r();return}requestAnimationFrame(f)};f()});
@@ -1071,9 +1071,13 @@ function ovHide(){$("ov").classList.add("hide");$("ov").innerHTML=""}
 function confetti(n=70){const o=$("ov");const cs=["#f6c744","#e5483d","#2f7de1","#26a65b","#fff8ec","#ff6b8b"];
   for(let i=0;i<n;i++){const c=document.createElement("i");c.className="cf";c.style.cssText=`left:${Math.random()*100}%;background:${cs[i%cs.length]};animation-delay:${Math.random()*1.2}s;animation-duration:${2.2+Math.random()*1.8}s;transform:rotate(${Math.random()*360}deg)`;o.appendChild(c)}}
 const b64of=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(",")[1]||"");fr.onerror=()=>r("");fr.readAsDataURL(b)});
+/* 動画の長さ（秒） */
+const vidDur=b=>new Promise(r=>{try{const v=document.createElement("video");v.preload="metadata";const u=URL.createObjectURL(b);v.onloadedmetadata=()=>{const d=v.duration;URL.revokeObjectURL(u);r(isFinite(d)&&d>0?d:20)};v.onerror=()=>{URL.revokeObjectURL(u);r(20)};setTimeout(()=>r(20),8000);v.src=u}catch(e){r(20)}});
 async function preVids(){if(!G||!G.set)return;G.vidMeta=G.vidMeta||{};const gs=String(G.gid).slice(0,6);
   for(let i=0;i<G.set.qs.length;i++){const src=G.set.qs[i];if(!(src.qvs instanceof Blob))continue;const id="q"+i+"_"+gs;G.vidBusy=G.vidBusy||new Set();if(G.vidMeta[id]||G.vidBusy.has(id))continue;G.vidBusy.add(id);
-    const s64=await b64of(src.qvs);if(!s64||!G||!G.mq)continue;const C=120000,n=Math.ceil(s64.length/C),t=src.qvs.type||"video/mp4";
+    let vb=src.qvs;
+    try{const du=await vidDur(vb);if(src.qv instanceof Blob&&vb.size*8/Math.max(1,du)>230000){const g0=G;g0.vidLeft=(g0.vidLeft||0)+1;prepMsg();const nb=await vidPhone(src.qv,20);g0.vidLeft--;if(nb&&nb.size<vb.size)vb=nb}}catch(e){}
+    if(!G)return;const s64=await b64of(vb);if(!s64||!G||!G.mq)continue;const C=120000,n=Math.ceil(s64.length/C),t=vb.type||"video/mp4";
     const g=G;g.vidLeft=(g.vidLeft||0)+n;prepMsg();
     for(let k=0;k<n;k++){while(G===g&&busyPh()&&G.qi!==i)await sleep(400);if(G!==g||!g.mq)return;await pubAck(g,"/img/"+id+"-v"+k,{v:s64.slice(k*C,(k+1)*C),i:k,n,t});g.vidLeft--;prepMsg();await sleep(80)}
     G.vidMeta[id]={n,t}}}
@@ -1093,13 +1097,13 @@ const pubAck=(g,t,obj)=>new Promise(res=>{let done=false;const f=()=>{if(!done){
 function prepMsg(){if(!G||G.ph!=="lobby"||!$("roomMsg"))return;const left=(G.imgQ||[]).length+(G.vidLeft||0)+(G.imgBusy?1:0);
   $("roomMsg").textContent=left>0?"参加受付中です（出題準備中…）":"参加受付中です（出題準備OK）"}
 /* 画像は小さくしてから1枚ずつ順番に送る（大きな画像を一度に送ると中継サーバーに落とされて届かないことがあるため） */
-const shrinkData=(d,max,q)=>new Promise(r=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width||1,im.height||1));if(s>=1&&d.length<110000){r(d);return}
-  try{const c=document.createElement("canvas");c.width=Math.max(1,im.width*s|0);c.height=Math.max(1,im.height*s|0);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);let o=c.toDataURL("image/jpeg",q);if(o.length>180000)o=c.toDataURL("image/jpeg",.55);r(o)}catch(e){r(d)}};im.onerror=()=>r(d);im.src=d});
+const shrinkData=(d,max,q)=>new Promise(r=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width||1,im.height||1));if(s>=1&&d.length<45000){r(d);return}
+  try{const c=document.createElement("canvas");c.width=Math.max(1,im.width*s|0);c.height=Math.max(1,im.height*s|0);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);const enc=qq=>{let o=c.toDataURL("image/webp",qq);if(!o.startsWith("data:image/webp"))o=c.toDataURL("image/jpeg",qq);return o};let o=enc(q);if(o.length>90000)o=enc(.45);r(o.length<d.length?o:d)}catch(e){r(d)}};im.onerror=()=>r(d);im.src=d});
 function sendImg(id,d,prio){if(!G||!isImg(d))return;G.imgOk=G.imgOk||new Set();G.imgQ=G.imgQ||[];G.imgSent=G.imgSent||new Set();if(G.imgOk.has(id))return;G.imgSent.add(id);
   const i=G.imgQ.findIndex(x=>x.id===id);if(i>=0){if(!prio)return;G.imgQ.splice(i,1)}const item={id,d,prio:!!prio};if(prio)G.imgQ.unshift(item);else G.imgQ.push(item);imgPump()}
 async function imgPump(){if(!G||G.imgBusy)return;G.imgBusy=true;const g=G;
   try{while(g===G&&g.imgQ.length){if(!g.mq||!g.mq.connected){await sleep(1000);continue}if(busyPh()&&!g.imgQ[0].prio){await sleep(400);continue}const it=g.imgQ.shift();if(g.imgOk.has(it.id))continue;
-    const small=await shrinkData(it.d,720,.72);
+    const small=await shrinkData(it.d,/-c\d+$/.test(it.id)?360:560,.6);
     await new Promise(res=>{let done=false;const fin=ok=>{if(done)return;done=true;if(ok)g.imgOk.add(it.id);else if(g===G)g.imgQ.push(it);res()};
       try{bulkMq(g).publish(g.T+"/img/"+it.id,JSON.stringify({d:small}),{qos:1,retain:true},err=>fin(!err))}catch(e){fin(false)}setTimeout(()=>fin(false),15000)});
     prepMsg();await sleep(150)}}finally{g.imgBusy=false;prepMsg()}}
