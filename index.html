@@ -497,7 +497,7 @@ body.hfit #hPlay.rev>.choices .ch{line-height:1.2}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.59</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.60</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -554,8 +554,8 @@ const BRAUTH=[{username:"quizapp",password:"ka05216334"},{},{}];
 const loadMqtt=()=>mqP||(mqP=new Promise(r=>{if(window.mqtt&&window.mqtt.connect)return r(true);try{const s=document.createElement("script");s.src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js";s.crossOrigin="anonymous";
   const to=setTimeout(()=>r(false),12000);s.onload=()=>{clearTimeout(to);r(!!(window.mqtt&&window.mqtt.connect))};s.onerror=()=>{clearTimeout(to);mqP=null;r(false)};document.head.appendChild(s)}catch(e){r(false)}}));
 const connectBroker=bi=>new Promise(r=>{let done=false;let cl;const fin=v=>{if(done)return;done=true;clearTimeout(to);if(!v){try{cl&&cl.end(true)}catch(e){}}r(v)};
-  const to=setTimeout(()=>fin(null),8000);
-  try{cl=window.mqtt.connect(BROKERS[bi],Object.assign({clientId:"qf"+uid()+uid(),clean:true,connectTimeout:7000,reconnectPeriod:2000,keepalive:30},BRAUTH[bi]||{}));cl.on("connect",()=>fin(cl));cl.on("error",()=>{});}catch(e){fin(null)}});
+  const to=setTimeout(()=>fin(null),bi===0?5500:8000);
+  try{cl=window.mqtt.connect(BROKERS[bi],Object.assign({clientId:"qf"+uid()+uid(),clean:true,connectTimeout:bi===0?5000:7000,reconnectPeriod:2000,keepalive:30},BRAUTH[bi]||{}));cl.on("connect",()=>fin(cl));cl.on("error",()=>{});}catch(e){fin(null)}});
 window.addEventListener("error",e=>{const m=e&&e.message||"";if(/Script error/i.test(m)){e.preventDefault&&e.preventDefault();return}const b=document.getElementById("errBar");if(b){b.textContent="エラー："+m;b.classList.remove("hide")}});
 window.addEventListener("unhandledrejection",e=>{e.preventDefault&&e.preventDefault()});
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -1385,6 +1385,15 @@ window.addEventListener("beforeunload",e=>{if(G&&G.ph&&G.ph!=="lobby"&&G.ph!=="e
 
 /* ===== 回答者 ===== */
 let P=null;
+/* 出題者がつないでいる通信サーバーを探してつなぐ（参加コードを手入力した場合や、サーバーが切り替わった場合でも参加できるように） */
+async function pickBroker(){const order=[P.bi,...BROKERS.map((_,i)=>i).filter(i=>i!==P.bi)];let first=null,firstBi=P.bi;
+  for(const bi of order){const c=await connectBroker(bi);if(!c)continue;
+    const ok=await new Promise(r=>{let done=false;const h=(t,m)=>{if(t===P.T+"/st"&&m&&m.length)f(true)};const f=v=>{if(done)return;done=true;try{c.removeListener("message",h)}catch(e){}r(v)};
+      c.on("message",h);try{c.subscribe(P.T+"/st",{qos:1})}catch(e){}setTimeout(()=>f(false),3000)});
+    if(ok){if(first&&first!==c){try{first.end(true)}catch(e){}}P.bi=bi;return c}
+    if(!first){first=c;firstBi=bi}else{try{c.end(true)}catch(e){}}
+    $("pMsg").textContent="接続中…（出題者の通信を探しています）"}
+  if(first)P.bi=firstBi;return first}
 function startPlayer(code,bi){
   show("player");$("pCode").textContent=code.toUpperCase();$("pName").value=LS.get("quizName","");faceUI();
   if(LS.get("joinedCode","")===code&&LS.get("quizName",""))setTimeout(()=>{if(P&&!P.mq&&!$("pGo").disabled)$("pGo").click()},300);
@@ -1398,7 +1407,7 @@ $("pGo").onclick=async()=>{
   $("pGo").disabled=true;$("pMsg").textContent="接続中…（1/2 通信部品を読み込み中）";
   if(!(await loadMqtt())){$("pMsg").textContent="通信部品を読み込めませんでした。電波の良い場所で再読み込みしてください。";$("pGo").disabled=false;return}
   $("pMsg").textContent="接続中…（2/2 通信サーバーに接続中）";
-  let cl=await connectBroker(P.bi);
+  let cl=await pickBroker();
   if(!cl){$("pMsg").textContent="通信サーバーにつながりませんでした。Wi-Fiを切ってモバイル回線で試すか、電波の良い場所でもう一度押してください。";$("pGo").disabled=false;return}
   P.mq=cl;
   const sub=()=>{try{cl.subscribe([P.T+"/st",P.T+"/me/"+P.key].concat(P.mq2?[]:[P.T+"/img/#"]),{qos:1})}catch(e){}};
