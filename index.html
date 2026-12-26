@@ -497,7 +497,7 @@ body.hfit #hPlay.rev>.choices .ch{line-height:1.2}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.58</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.59</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -549,7 +549,7 @@ const DBN="quizfest";
 const isImg=s=>typeof s==="string"&&/^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
 const show=id=>{["home","editor","setup","host","player"].forEach(s=>$(s).classList.toggle("hide",s!==id));window.scrollTo({top:0})};
 let mqP=null;
-const BROKERS=["wss://y50f152f.aka.eu-central-1.emqxsl.com:8084/mqtt","wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt"];
+const BROKERS=["wss://y50f152f.aka.eu-central-1.emqxsl.com:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://broker.emqx.io:8084/mqtt"];
 const BRAUTH=[{username:"quizapp",password:"ka05216334"},{},{}];
 const loadMqtt=()=>mqP||(mqP=new Promise(r=>{if(window.mqtt&&window.mqtt.connect)return r(true);try{const s=document.createElement("script");s.src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js";s.crossOrigin="anonymous";
   const to=setTimeout(()=>r(false),12000);s.onload=()=>{clearTimeout(to);r(!!(window.mqtt&&window.mqtt.connect))};s.onerror=()=>{clearTimeout(to);mqP=null;r(false)};document.head.appendChild(s)}catch(e){r(false)}}));
@@ -1060,6 +1060,7 @@ function push(extra,noMe){G.seq++;const q=G.cur;
   if(st.q&&st.q.img)sendImg(st.q.img,q.qi,true);
   if(st.q&&st.q.cimg)st.q.cimg.forEach((id,k)=>{if(id)sendImg(id,q.ci[k],true)});
   if(st.aimg)sendImg(st.aimg,q.ai,true);
+  if(st.q&&st.q.vid&&(G.ph==="read"||G.ph==="open"))reVid(q.id);
   pub("/st",st,true);
   if(!noMe)G.players.forEach(p=>{if(p.human)sendMe(p)})}
 function republish(){if(!G||!G.mq||!G.lastSt)return;pub("/st",G.lastSt,true);imgPump();G.players.forEach(p=>{if(p.human)sendMe(p)})}
@@ -1080,7 +1081,7 @@ async function preVids(){if(!G||!G.set)return;G.vidMeta=G.vidMeta||{};const gs=S
     if(!G)return;const s64=await b64of(vb);if(!s64||!G||!G.mq)continue;const C=120000,n=Math.ceil(s64.length/C),t=vb.type||"video/mp4";
     const g=G;g.vidLeft=(g.vidLeft||0)+n;prepMsg();
     for(let k=0;k<n;k++){while(G===g&&busyPh()&&G.qi!==i)await sleep(400);if(G!==g||!g.mq)return;await pubAck(g,"/img/"+id+"-v"+k,{v:s64.slice(k*C,(k+1)*C),i:k,n,t});g.vidLeft--;prepMsg();await sleep(80)}
-    G.vidMeta[id]={n,t}}}
+    G.vidMeta[id]={n,t};g.v64=g.v64||{};g.v64[id]={s64,n,t}}}
 /* 問題の表示中は、今の問題に使わない写真・動画の送信を止める（第1問の表示が遅れないように） */
 /* 出題者画面：選択肢・並べ替え枠の文字があふれたら自動で小さくする */
 function fitHost(){const hp=$("hPlay");if(!hp||hp.classList.contains("hide"))return;
@@ -1099,11 +1100,17 @@ function prepMsg(){if(!G||G.ph!=="lobby"||!$("roomMsg"))return;const left=(G.img
 /* 画像は小さくしてから1枚ずつ順番に送る（大きな画像を一度に送ると中継サーバーに落とされて届かないことがあるため） */
 const shrinkData=(d,max,q)=>new Promise(r=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width||1,im.height||1));if(s>=1&&d.length<45000){r(d);return}
   try{const c=document.createElement("canvas");c.width=Math.max(1,im.width*s|0);c.height=Math.max(1,im.height*s|0);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);const enc=qq=>{let o=c.toDataURL("image/webp",qq);if(!o.startsWith("data:image/webp"))o=c.toDataURL("image/jpeg",qq);return o};let o=enc(q);if(o.length>90000)o=enc(.45);r(o.length<d.length?o:d)}catch(e){r(d)}};im.onerror=()=>r(d);im.src=d});
-function sendImg(id,d,prio){if(!G||!isImg(d))return;G.imgOk=G.imgOk||new Set();G.imgQ=G.imgQ||[];G.imgSent=G.imgSent||new Set();if(G.imgOk.has(id))return;G.imgSent.add(id);
+/* 今の問題の写真・動画は、出題時と正解発表時にもう一度送る（中継サーバーが保存してくれない場合でも届くように） */
+async function rePub(id,d){const g=G;if(!g||!g.mq)return;g.rp=g.rp||new Set();const key=id+"|"+g.qi+"|"+g.ph;if(g.rp.has(key))return;g.rp.add(key);
+  let s=g.small&&g.small.get(id);if(!s){s=await shrinkData(d,/-c\d+$/.test(id)?360:560,.6);g.small=g.small||new Map();g.small.set(id,s)}
+  try{bulkMq(g).publish(g.T+"/img/"+id,JSON.stringify({d:s}),{qos:1,retain:true})}catch(e){}}
+async function reVid(qid){const g=G;if(!g||!g.v64||!g.v64[qid])return;g.rp=g.rp||new Set();const key="v|"+qid+"|"+g.qi;if(g.rp.has(key))return;g.rp.add(key);
+  const {s64,n,t}=g.v64[qid],C=120000;for(let k=0;k<n;k++){if(G!==g)return;await pubAck(g,"/img/"+qid+"-v"+k,{v:s64.slice(k*C,(k+1)*C),i:k,n,t});await sleep(60)}}
+function sendImg(id,d,prio){if(!G||!isImg(d))return;G.imgOk=G.imgOk||new Set();G.imgQ=G.imgQ||[];G.imgSent=G.imgSent||new Set();if(G.imgOk.has(id)){if(prio)rePub(id,d);return}G.imgSent.add(id);
   const i=G.imgQ.findIndex(x=>x.id===id);if(i>=0){if(!prio)return;G.imgQ.splice(i,1)}const item={id,d,prio:!!prio};if(prio)G.imgQ.unshift(item);else G.imgQ.push(item);imgPump()}
 async function imgPump(){if(!G||G.imgBusy)return;G.imgBusy=true;const g=G;
   try{while(g===G&&g.imgQ.length){if(!g.mq||!g.mq.connected){await sleep(1000);continue}if(busyPh()&&!g.imgQ[0].prio){await sleep(400);continue}const it=g.imgQ.shift();if(g.imgOk.has(it.id))continue;
-    const small=await shrinkData(it.d,/-c\d+$/.test(it.id)?360:560,.6);
+    const small=await shrinkData(it.d,/-c\d+$/.test(it.id)?360:560,.6);g.small=g.small||new Map();g.small.set(it.id,small);
     await new Promise(res=>{let done=false;const fin=ok=>{if(done)return;done=true;if(ok)g.imgOk.add(it.id);else if(g===G)g.imgQ.push(it);res()};
       try{bulkMq(g).publish(g.T+"/img/"+it.id,JSON.stringify({d:small}),{qos:1,retain:true},err=>fin(!err))}catch(e){fin(false)}setTimeout(()=>fin(false),15000)});
     prepMsg();await sleep(150)}}finally{g.imgBusy=false;prepMsg()}}
