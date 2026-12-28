@@ -497,7 +497,7 @@ body.hfit #hPlay.rev>.choices .ch{line-height:1.2}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.61</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.62</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -1020,7 +1020,8 @@ function sendMe(pl){if(!pl||!pl.human)return;const st=G.lastSt||{};
   const fi=st.ph==="finalrev"&&G.finRk?G.finRk.get(pl.key):undefined,fr=fi!==undefined&&fi>=G.finShown;
   const mid=G.lb&&G.lb.k==="mid"&&G.lbRk?G.lbRk.get(pl.key):undefined;
   const sr=mid!==undefined&&(G.lb.done||(mid-1>=G.lb.shown&&mid<=G.lb.n));
-  pub("/me/"+pl.key,{gid:G.gid,seq:G.seq,hr,sr,fr,s:pl.score,t:+pl.time.toFixed(2),r:fr?fi+1:sr?mid:!hr&&G.rk&&(st.ph==="reveal"||st.ph==="final")?G.rk.get(pl.key)||null:null,a:pl.ans?pl.ans.c:null,q:G.cur?G.cur.id:null,o:pl.out==null?null:pl.out},true)}
+  const TM=G.totMode&&(st.ph==="finalrev"||st.ph==="final");
+  pub("/me/"+pl.key,{gid:G.gid,seq:G.seq,hr,sr,fr,s:TM?(pl.tS||0):pl.score,t:+(TM?(pl.tT||0):pl.time).toFixed(2),r:fr?fi+1:sr?mid:!hr&&G.rk&&(st.ph==="reveal"||st.ph==="final")?G.rk.get(pl.key)||null:null,a:pl.ans?pl.ans.c:null,q:G.cur?G.cur.id:null,o:pl.out==null?null:pl.out},true)}
 function onMsg(d){
   if(!d||typeof d!=="object"||typeof d.key!=="string"||!/^[a-z0-9]{6,20}$/.test(d.key))return;
   if(d.type==="face"){if(isImg(d.d)&&d.d.length<150000){G.faces=G.faces||new Map();G.faces.set(d.key,d.d)}return}
@@ -1048,14 +1049,14 @@ function ranked(){return [...G.players.values()].sort((a,b)=>(G.elim?oRank(b)-oR
 const stx=p=>G&&G.elim?(p.out==null?`生き残り・${p.score}点`:p.out<0?"途中参加（観戦）":`第${p.out+1}問で脱落`):`${p.score}点・${p.time.toFixed(1)}秒`;
 const aliveN=()=>[...G.players.values()].filter(p=>p.out==null).length;
 function push(extra,noMe){G.seq++;const q=G.cur;
-  const st={type:"st",gid:G.gid,seq:G.seq,ph:G.ph,qn:G.qi+1,total:G.set.qs.length,n:G.players.size,at:Date.now(),...extra};if(G.elim){st.elim=1;st.alive=aliveN()}
+  const st={type:"st",gid:G.gid,seq:G.seq,ph:G.ph,qn:G.qi+1,total:G.set.qs.length,n:G.players.size,at:Date.now(),...extra};if(G.totMode&&(G.ph==="finalrev"||G.ph==="final"))st.tot=1;if(G.elim){st.elim=1;st.alive=aliveN()}
   if(G.ph==="open"&&(G.snd||(G.cur&&G.cur.qv&&G.cur.qva)))st.hm=1;
   if(G.lb&&G.lb.k==="mid"&&!["reveal","closed"].includes(G.ph))G.lb=null;
   if(G.lb)st.lb={qi:G.lb.qi,k:G.lb.k,n:G.lb.n,start:G.lb.start,done:G.lb.done,pend:G.lb.pend,rows:G.lb.rows.slice(0,30)};
   if(q&&G.ph!=="lobby"&&G.ph!=="final"&&G.ph!=="end"){st.q={vid:!!q.qv,va:!!(q.qv&&q.qva),vn:G.vidMeta&&G.vidMeta[q.id]?G.vidMeta[q.id].n:0,id:q.id,type:q.type,text:q.q,ch:q.c,img:q.qi?q.id+"-q":null,lim:q.lim,pts:q.pts,kind:q.kind||""};if(q.ci&&q.ci.some(Boolean))st.q.cimg=q.ci.map((c,k)=>c?q.id+"-c"+(q.ord?q.ord[k]:k):null);if(extra.ans!==undefined&&q.ai)st.aimg=q.id+"-a";if(extra.ans!==undefined&&q.tip)st.tip=q.tip}
   if(G.ph==="open")st.rem=Math.max(0,q.lim*1000-(performance.now()-G.openAt));
   G.lastSt=st;
-  if(G.ph==="reveal"||G.ph==="final"){G.rk=new Map();ranked().forEach((p,i)=>G.rk.set(p.key,i+1))}
+  if(G.ph==="reveal"||G.ph==="final"){G.rk=new Map();(G.totMode&&G.ph==="final"?rankedT():ranked()).forEach((p,i)=>G.rk.set(p.key,i+1))}
   if(!G.mq)return;
   if(st.q&&st.q.img)sendImg(st.q.img,q.qi,true);
   if(st.q&&st.q.cimg)st.q.cimg.forEach((id,k)=>{if(id)sendImg(id,q.ci[k],true)});
@@ -1319,44 +1320,49 @@ $("urlSet").onclick=()=>{const v=$("urlIn").value.trim().split("#")[0];if(!usabl
 $("hRankBtn").onclick=()=>G&&G.players&&G.players.size&&openLb();
 $("bgmBtn").onclick=()=>{A.init();$("bgmBtn").textContent=A.toggle()?"BGM オン":"BGM オフ"};
 const faceOf=p=>p&&p.human&&G&&G.faces&&G.faces.get(p.key)||"";
-async function finalG(){
+/* トータル順位（全ラウンドの合計） */
+function rankedT(){return [...G.players.values()].sort((a,b)=>(b.tS||0)-(a.tS||0)||(a.tT||0)-(b.tT||0))}
+function addTotals(){if(!G)return;G.totDone=G.totDone||new Set();if(G.totDone.has(G.gid))return;G.totDone.add(G.gid);
+  G.players.forEach(p=>{p.tS=(p.tS||0)+(p.score-(p.bS||0));p.tT=(p.tT||0)+(p.time-(p.bT||0));p.bS=p.score;p.bT=p.time})}
+async function finalG(tot){tot=tot===true;if(!tot)addTotals();G.totMode=tot;
+  const S=p=>tot?(p.tS||0):p.score,T=p=>tot?(p.tT||0):p.time,TX=p=>tot?`${S(p)}点・${T(p).toFixed(1)}秒`:stx(p);
   G.ph="finalrev";G.skip=false;A.stop();SND.stopAll(true);clearTimeout(G.autoT);G.lb=null;push({});
   setCtrl([["発表をスキップ",()=>{if(G)G.skip=true},true]]);
-  const rk=ranked();const top=rk.slice(0,10);const N=rk.length;G.finRk=new Map(rk.map((p,i)=>[p.key,i]));G.finShown=Infinity;
+  const rk=tot?rankedT():ranked();const top=rk.slice(0,10);const N=rk.length;G.finRk=new Map(rk.map((p,i)=>[p.key,i]));G.finShown=Infinity;
   const start=N<=10?N:Math.max(10,Math.ceil(N*3/4));G.lb={k:"fin",n:N,start,done:false,pend:null,rows:[]};
   const nm=p=>p.name+(p.human?"":"（CPU）");const cust=SND.play("finale");const fx=n=>{if(!cust)A.sfx(n)};
   $("hPlay").classList.add("hide");const F=$("hFinal");
-  F.innerHTML=`<div class="box"><h2 style="margin-top:0">最終結果発表</h2><p class="note" style="margin:0 0 8px">全${N}人のうち、${start}位から1位まで順番に発表します</p>
+  F.innerHTML=`<div class="box"><h2 style="margin-top:0">${tot?`トータル順位発表（全${G.round||1}ラウンド合計）`:"最終結果発表"}</h2><p class="note" style="margin:0 0 8px">全${N}人のうち、${start}位から1位まで順番に発表します</p>
     <div class="fincur" id="finCur"><span class="r">${start}</span><span class="nm">位から発表！</span></div>
     <ol class="list finlist" id="finList"></ol></div><div id="finWin"></div>`;
   F.classList.remove("hide");
   let firstFill=true;
   const fill=i=>{const p=rk[i];if(!p)return;G.finShown=Math.min(G.finShown,i);
-    if(G.lb){G.lb.pend=null;G.lb.rows.unshift([i+1,nm(p),p.score,+p.time.toFixed(1)]);if(i===0)G.lb.done=true}
+    if(G.lb){G.lb.pend=null;G.lb.rows.unshift([i+1,nm(p),S(p),+T(p).toFixed(1)]);if(i===0)G.lb.done=true}
     if(firstFill||i===0){firstFill=false;push({})}else{push({},true);if(p.human)sendMe(p)}
     const L=$("finList");if(!L)return;
-    const row=`<li data-r="${i}" class="${p.human?"me":""}" style="animation:pop .4s"><span class="r">${i+1}</span><span class="nm">${esc(nm(p))}</span><span class="t">${stx(p)}</span></li>`;
+    const row=`<li data-r="${i}" class="${p.human?"me":""}" style="animation:pop .4s"><span class="r">${i+1}</span><span class="nm">${esc(nm(p))}</span><span class="t">${TX(p)}</span></li>`;
     L.insertAdjacentHTML("afterbegin",row);L.scrollTop=0;
-    const c=$("finCur");if(c){c.innerHTML=`<span class="r">${i+1}</span><span class="nm">${esc(nm(p))}</span><span class="t">${p.score}点</span>`;c.style.animation="none";void c.offsetWidth;c.style.animation="pop .35s"}};
+    const c=$("finCur");if(c){c.innerHTML=`<span class="r">${i+1}</span><span class="nm">${esc(nm(p))}</span><span class="t">${S(p)}点</span>`;c.style.animation="none";void c.offsetWidth;c.style.animation="pop .35s"}};
   fx("roll");await sleep(cust?1200:1700);if(!G)return;
   for(let i=start-1;i>=3;i--){fill(i);const r=i+1;if(r<=10||r%5===0)fx("count");await sleep(r>30?220:r>10?550:1300);if(!G)return}
-  const MED=["#f6c744","#d9dde3","#d08a4c"],LBL=["優勝","第2位","第3位"];
+  const MED=["#f6c744","#d9dde3","#d08a4c"],LBL=tot?["総合優勝","総合第2位","総合第3位"]:["優勝","第2位","第3位"];
   for(let i=Math.min(2,top.length-1);i>=0;i--){
     const p=top[i];if(G.lb){G.lb.pend=i;push({},true)}
-    ovShow(`<div class="beams"></div><div class="ovin"><p class="t2">${i===0?"栄えある優勝は…":`第${i+1}位は…`}</p><div class="t1 cd pulse" style="color:${MED[i]}">${i+1}</div></div>`);
+    ovShow(`<div class="beams"></div><div class="ovin"><p class="t2">${i===0?(tot?"栄えある総合優勝は…":"栄えある優勝は…"):`${tot?"総合":""}第${i+1}位は…`}</p><div class="t1 cd pulse" style="color:${MED[i]}">${i+1}</div></div>`);
     if(cust)SND.duck(.25);A.sfx("roll");await sleep(i===0?3000:2000);if(!G){ovHide();return}
-    ovShow(`<div class="beams"></div><div class="ovin"><p class="t2" style="color:${MED[i]}">${LBL[i]}</p>${faceOf(p)?`<img class="ovface" src="${faceOf(p)}" alt="" style="border-color:${MED[i]}">`:""}<div class="t1" style="color:${MED[i]}">${esc(nm(p))}</div><p class="t2">${p.score}点・正解タイム合計 ${p.time.toFixed(1)}秒</p></div>`);
+    ovShow(`<div class="beams"></div><div class="ovin"><p class="t2" style="color:${MED[i]}">${LBL[i]}</p>${faceOf(p)?`<img class="ovface" src="${faceOf(p)}" alt="" style="border-color:${MED[i]}">`:""}<div class="t1" style="color:${MED[i]}">${esc(nm(p))}</div><p class="t2">${tot?"トータル ":""}${S(p)}点・正解タイム合計 ${T(p).toFixed(1)}秒</p></div>`);
     if(i===0){confetti(160);A.sfx("win1")}else{confetti(i===1?70:45);A.sfx(i===1?"prize2":"prize3")}
     fill(i);await sleep(i===0?5500:3500);if(!G){ovHide();return}
   }
   ovHide();if(cust)SND.duck(1);
   const podCol=i=>{const p=top[i];if(!p)return `<div></div>`;const h=[200,150,110][i];
-    return `<div class="podc">${faceOf(p)?`<img class="podf" src="${faceOf(p)}" alt="" style="border-color:${MED[i]}">`:""}<div class="podn">${esc(nm(p))}</div><div class="pods">${p.score}点</div><div class="podb" style="height:${h}px;background:${MED[i]}"><span>${i+1}</span></div></div>`};
-  $("finWin").innerHTML=`<div class="box"><h2 style="margin-top:0;text-align:center">ベスト3</h2><div class="pod">${podCol(1)}${podCol(0)}${podCol(2)}</div></div>`;
+    return `<div class="podc">${faceOf(p)?`<img class="podf" src="${faceOf(p)}" alt="" style="border-color:${MED[i]}">`:""}<div class="podn">${esc(nm(p))}</div><div class="pods">${S(p)}点</div><div class="podb" style="height:${h}px;background:${MED[i]}"><span>${i+1}</span></div></div>`};
+  $("finWin").innerHTML=`<div class="box"><h2 style="margin-top:0;text-align:center">${tot?"トータル ベスト3":"ベスト3"}</h2><div class="pod">${podCol(1)}${podCol(0)}${podCol(2)}</div></div>`;
   $("finWin").scrollIntoView({behavior:"smooth",block:"center"});
   G.ph="final";G.lb=null;G.skip=false;if(!cust)setTimeout(()=>G&&G.ph==="final"&&A.play("lobby"),1500);
-  setCtrl([["終了",()=>quitG(),true],["次の問題へ進む",()=>openNext()]]);
-  push({top:top.map(p=>[p.name,p.score])});
+  setCtrl([["終了",()=>quitG(),true]].concat((G.round||1)>=2?[["トータル順位を確認する",()=>finalG(true)]]:[]).concat([["次の問題へ進む",()=>openNext()]]));
+  push({top:top.map(p=>[p.name,S(p)])});
 }
 function nxPool(){const id=$("nxSet").value;const s0=id==="sample"?sampleSet():SETS.find(x=>x.id===id);if(!s0)return null;const asked=(G.asked&&G.asked[id])||new Set();
   const rest=s0.qs.filter(q=>!asked.has(q.id));return {s0,rest}}
@@ -1372,8 +1378,8 @@ $("nxGo").onclick=()=>{const r=nxPool();if(!r||!G)return;const n=+$("nxNum").val
   if(n>0)pick=pick.slice(0,n);if(!pick.length)return;
   G.asked=G.asked||{};G.asked[id]=G.asked[id]||new Set();if(!r.rest.length)G.asked[id]=new Set();pick.forEach(q=>G.asked[id].add(q.id));
   G.set={...r.s0,qs:pick};G.setId=id;G.round=(G.round||1)+1;$("nextModal").classList.add("hide");replay($("nxKeep").checked)};
-function replay(keepScore){SND.stopAll();if(G){G.lb=null;clearTimeout(G.autoT)}const keep=[...G.players.values()].filter(p=>p.human);G.players=new Map();G.seatN=0;keep.forEach(p=>{if(!keepScore){p.score=0;p.time=0}p.ans=null;p.out=null;p.seat=G.seatN++;G.players.set(p.key,p)});
-  G.ph="lobby";G.qi=-1;G.cur=null;G.cpuAdded=false;G.gid=uid();G.rk=null;G.imgSent=new Set();G.imgOk=new Set();G.imgQ=[];$("hFinal").classList.add("hide");hClear();$("hLobby").classList.remove("hide");renderNames();$("hQno").textContent=`第${G.round||1}ラウンド：${G.set.title||""}（${G.set.qs.length}問）`;
+function replay(keepScore){SND.stopAll();if(G){G.lb=null;clearTimeout(G.autoT)}const keep=[...G.players.values()].filter(p=>p.human);G.players=new Map();G.seatN=0;keep.forEach(p=>{if(!keepScore){p.score=0;p.time=0}p.bS=p.score;p.bT=p.time;p.ans=null;p.out=null;p.seat=G.seatN++;G.players.set(p.key,p)});
+  G.ph="lobby";G.totMode=false;G.qi=-1;G.cur=null;G.cpuAdded=false;G.gid=uid();G.rk=null;G.imgSent=new Set();G.imgOk=new Set();G.imgQ=[];$("hFinal").classList.add("hide");hClear();$("hLobby").classList.remove("hide");renderNames();$("hQno").textContent=`第${G.round||1}ラウンド：${G.set.title||""}（${G.set.qs.length}問）`;
   if((G.round||1)>1){$("hLobby").classList.add("hide");push({round:G.round});opening();return}
   setCtrl([["第1問へ",()=>{rulesHide();nextQ()}],["回答者ルール説明",()=>rulesShow()]]);if(SND.has("entry")){A.stop();SND.play("entry",0,true)}else A.play("lobby");push({round:G.round||1})}
 function quitG(){if(!G)return;A.stop();SND.stopAll(true);clearInterval(G.typer);clearTimeout(G.rt);cancelAnimationFrame(G.timerRaf);
@@ -1533,11 +1539,11 @@ function pRender0(){
     B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">${d.last?"泣いても笑っても":d.bonus?"チャンス到来！":"QUESTION"}</p><p class="big" style="animation:pop .6s;${d.bonus?"font-size:clamp(30px,10vw,56px);white-space:nowrap":""}">${d.last?"最終問題":d.bonus?"ボーナス問題":"第"+esc(d.intro)+"問"}</p>
      ${d.last||d.bonus?`<div class="multbox">${m>1?`<b>得点${m}倍、秒数${m}倍に加え、</b><br>`:""}<b>シンキングタイム${d.last?20:15}秒！</b></div>`:`<p class="note">ボタンの準備を！</p>`}</div>`;return}
   if(d.lb&&(d.ph==="finalrev"||((d.ph==="reveal"||d.ph==="closed")&&d.lb.k==="mid"&&(d.lb.qi==null||d.lb.qi===d.qn-1)))){pLb(d,M,B);return}
-  if(d.ph==="finalrev"){B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">最終結果発表</p><p class="big pulse" style="font-size:clamp(34px,9vw,52px)">まもなく<br>発表！</p><p class="note">出題者の画面に注目！</p></div>`;return}
+  if(d.ph==="finalrev"){B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">${d.tot?"トータル順位発表":"最終結果発表"}</p><p class="big pulse" style="font-size:clamp(34px,9vw,52px)">まもなく<br>発表！</p><p class="note">出題者の画面に注目！</p></div>`;return}
   if(d.ph==="end"){B.innerHTML=`<div class="box"><p class="mid">ゲームは終了しました</p></div>`;return}
   if(d.ph==="final"){const me=M||{s:0,t:0,r:null};const top=Array.isArray(d.top)?d.top:[];
     const md=me.r===1?"#f6c744":me.r===2?"#d9dde3":me.r===3?"#d08a4c":"";
-    B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">${me.r===1?"優勝おめでとう！":me.r&&me.r<=3?"おめでとう！":"あなたの最終順位"}</p><p class="big" style="font-size:clamp(72px,26vw,140px);line-height:1.05;${md?`color:${md}`:""}">${esc(me.r??"-")}<span style="font-size:.35em">位</span></p><p style="margin:0">${esc(d.n)}人中</p><p style="margin:0">${esc(me.s)}点・正解タイム合計 ${esc(me.t)}秒</p></div>
+    B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">${me.r===1?(d.tot?"総合優勝おめでとう！":"優勝おめでとう！"):me.r&&me.r<=3?"おめでとう！":d.tot?"あなたのトータル順位":"あなたの最終順位"}</p><p class="big" style="font-size:clamp(72px,26vw,140px);line-height:1.05;${md?`color:${md}`:""}">${esc(me.r??"-")}<span style="font-size:.35em">位</span></p><p style="margin:0">${esc(d.n)}人中</p><p style="margin:0">${esc(me.s)}点・正解タイム合計 ${esc(me.t)}秒</p></div>
      <div class="box"><p style="margin:0;font-weight:800">トップ10</p><ol class="list">${top.map((t,i)=>`<li><span class="r">${i+1}</span><span>${esc(t[0])}</span><span class="t">${esc(t[1])}点</span></li>`).join("")}</ol></div>`;return}
   if(!q)return;
   const a=P.my[q.id];const cnts=!isOrd(q)&&Array.isArray(d.counts)&&(d.ph==="closed"||d.ph==="reveal"||d.ph==="drum")?d.counts:null;
@@ -1576,12 +1582,12 @@ function pLb(d,M,B){const L=d.lb,fin=L.k==="fin",rows=Array.isArray(L.rows)?L.ro
   if(L.done&&!P.lbDone[key])P.lbDone[key]=performance.now();
   const el=L.done?performance.now()-P.lbDone[key]:0;
   if(L.done&&el>=3000){const r=myR,md=r===1?"#f6c744":r===2?"#d9dde3":r===3?"#d08a4c":"";
-    B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">${fin?(r===1?"優勝おめでとう！":r&&r<=3?"おめでとう！":"あなたの最終順位"):"あなたの現在の順位"}</p><p class="big" style="font-size:clamp(72px,26vw,140px);line-height:1.05;animation:pop .6s;${md?`color:${md}`:""}">${esc(r??"-")}<span style="font-size:.35em">位</span></p><p style="margin:0">${esc(d.n)}人中・${esc(M?M.s:0)}点・正解タイム合計 ${esc(M?M.t:0)}秒</p>${fin?"":`<p class="note">次の問題で逆転をねらおう！</p>`}</div>`;return}
+    B.innerHTML=`<div class="box podium"><p style="margin:0;font-weight:800">${fin?(r===1?(d.tot?"総合優勝おめでとう！":"優勝おめでとう！"):r&&r<=3?"おめでとう！":d.tot?"あなたのトータル順位":"あなたの最終順位"):"あなたの現在の順位"}</p><p class="big" style="font-size:clamp(72px,26vw,140px);line-height:1.05;animation:pop .6s;${md?`color:${md}`:""}">${esc(r??"-")}<span style="font-size:.35em">位</span></p><p style="margin:0">${esc(d.n)}人中・${esc(M?M.s:0)}点・正解タイム合計 ${esc(M?M.t:0)}秒</p>${fin?"":`<p class="note">次の問題で逆転をねらおう！</p>`}</div>`;return}
   if(L.done){clearTimeout(P.lbT);P.lbT=setTimeout(()=>{if(P&&P.st===d)pRender()},3050-el)}
-  const cur=L.pend!=null?`<div class="fincur"><span class="nm pulse">${L.pend===0?"栄えある優勝は…":`第${esc(L.pend+1)}位は…`}</span></div>`:rows[0]?`<div class="fincur" style="animation:pop .35s"><span class="r">${esc(rows[0][0])}</span><span class="nm">${esc(rows[0][1])}</span><span class="t">${esc(rows[0][2])}点</span></div>`:`<div class="fincur"><span class="nm pulse">${fin?`${esc(L.start)}位から発表！`:"10位から発表！"}</span></div>`;
+  const cur=L.pend!=null?`<div class="fincur"><span class="nm pulse">${L.pend===0?(d.tot?"栄えある総合優勝は…":"栄えある優勝は…"):`第${esc(L.pend+1)}位は…`}</span></div>`:rows[0]?`<div class="fincur" style="animation:pop .35s"><span class="r">${esc(rows[0][0])}</span><span class="nm">${esc(rows[0][1])}</span><span class="t">${esc(rows[0][2])}点</span></div>`:`<div class="fincur"><span class="nm pulse">${fin?`${esc(L.start)}位から発表！`:"10位から発表！"}</span></div>`;
   const hid=fin?"":Array.from({length:Math.max(0,L.n-rows.length)},(_,i)=>`<li style="opacity:.35"><span class="r">${L.n-rows.length-i}</span><span class="nm">？？？</span><span class="t"></span></li>`).reverse().join("");
   const li=rows.map(r=>`<li class="${myR&&r[0]===myR?"me":""}"><span class="r">${esc(r[0])}</span><span class="nm">${esc(r[1])}</span><span class="t">${esc(r[2])}点・${esc((+r[3]).toFixed(1))}秒</span></li>`).join("");
-  B.innerHTML=`<div class="box plb"><p style="margin:0 0 6px;font-weight:800">${fin?"最終結果発表":"途中順位発表"}</p>${cur}<ol class="list finlist">${fin?li:hid+li}</ol>${myR?`<p class="mid" style="margin:6px 0 0">あなたは <b style="color:var(--gold);font-size:1.3em">${esc(myR)}位</b></p>`:""}</div>`}
+  B.innerHTML=`<div class="box plb"><p style="margin:0 0 6px;font-weight:800">${fin?(d.tot?"トータル順位発表":"最終結果発表"):"途中順位発表"}</p>${cur}<ol class="list finlist">${fin?li:hid+li}</ol>${myR?`<p class="mid" style="margin:6px 0 0">あなたは <b style="color:var(--gold);font-size:1.3em">${esc(myR)}位</b></p>`:""}</div>`}
 function pAnswer(i){
   const d=P.st;if(!d||d.ph!=="open"||P.my[d.q.id]||!P.mq)return;const t=Math.min(d.q.lim,(performance.now()-P.openedAt)/1000);
   P.my[d.q.id]={c:i,t};A.sfx("tap");try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}
